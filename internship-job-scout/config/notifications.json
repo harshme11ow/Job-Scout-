@@ -1,0 +1,11 @@
+{
+  "min_score": 55,
+  "log": {"enabled": true},
+  "desktop": {"enabled": true},
+  "email": {
+    "enabled": false,
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "to": ["you@example.com"]
+  }
+}

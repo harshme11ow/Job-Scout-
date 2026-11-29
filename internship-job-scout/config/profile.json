@@ -1,0 +1,49 @@
+{
+  "name": "My Internship Search",
+  "target_year": 2027,
+  "target_season": "summer",
+  "school": "University of Georgia",
+  "degree": "Electrical and Electronics Engineering",
+  "related_degrees": ["Electrical Engineering", "Electronics Engineering", "Computer Engineering", "Mechatronics", "Controls Engineering", "Control Systems Engineering", "Embedded Systems Engineering", "Robotics Engineering", "Engineering Physics", "Systems Engineering"],
+  "class_year": "junior",
+  "preferred_states": ["NY", "CA"],
+  "preferred_metros": {
+    "GA": ["Atlanta", "Greater Atlanta", "Atlanta metropolitan area", "Atlanta metro", "Alpharetta", "Buford", "Chamblee", "Conyers", "Decatur", "Duluth", "Dunwoody", "Johns Creek", "Kennesaw", "Lawrenceville", "Marietta", "Norcross", "Peachtree Corners", "Peachtree City", "Roswell", "Sandy Springs", "Smyrna", "Suwanee"]
+  },
+  "major_hub_states": ["TX", "MA", "WA"],
+  "location_exceptions": [
+    {"name": "NASA Pathways", "employers": ["NASA", "National Aeronautics and Space Administration"], "title_phrase": "Pathways"},
+    {"name": "Kennedy Space Center", "state": "FL", "site": "Kennedy Space Center"}
+  ],
+  "skills": {
+    "pcb": 5,
+    "circuit design": 5,
+    "embedded": 5,
+    "microcontroller": 4,
+    "satellite": 5,
+    "avionics": 5,
+    "electronics": 4,
+    "powertrain": 4,
+    "can bus": 4,
+    "i2c": 3,
+    "python": 4,
+    "c programming": 3,
+    "hardware testing": 4,
+    "electrical engineering": 5,
+    "multidisciplinary": 2
+  },
+  "interests": {
+    "aerospace": 5,
+    "avionics": 5,
+    "hardware": 5,
+    "embedded": 5,
+    "electronics": 5,
+    "automotive": 4,
+    "power": 3,
+    "controls": 3,
+    "energy": 2,
+    "building electrical": 1
+  },
+  "search_keywords": ["electrical", "electronics", "avionics", "embedded", "firmware", "hardware", "power", "controls", "electromechanical", "systems engineering"],
+  "confirmed_facts_only": true
+}

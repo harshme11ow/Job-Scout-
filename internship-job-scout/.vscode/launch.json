@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {"name": "Job Scout: Scan + Notify", "type": "debugpy", "request": "launch", "module": "job_scout", "args": ["scan", "--notify", "--report"], "console": "integratedTerminal"},
+    {"name": "Job Scout: Dashboard", "type": "debugpy", "request": "launch", "module": "job_scout", "args": ["dashboard", "--open"], "console": "integratedTerminal"},
+    {"name": "Job Scout: Demo offline", "type": "debugpy", "request": "launch", "module": "job_scout", "args": ["scan", "--demo"], "console": "integratedTerminal"}
+  ]
+}

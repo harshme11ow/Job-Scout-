@@ -1,0 +1,20 @@
+[
+  {
+    "key": "demo:example:avionics", "provider": "demo", "company": "DEMO Aerospace Company",
+    "title": "Avionics Electrical Engineering Intern - Summer 2027", "location": "Atlanta, GA",
+    "url": "https://example.org/", "description": "For demonstration only, not an actual posting. Currently pursuing a bachelor's degree in Electrical Engineering or Computer Engineering. Open to students entering their junior or senior year. Work with satellite avionics, PCB schematics, I2C, Python, hardware testing, and embedded systems. Must meet U.S. persons export controlled eligibility.",
+    "published": "", "is_demo": true
+  },
+  {
+    "key": "demo:example:power", "provider": "demo", "company": "DEMO Energy Company",
+    "title": "Electrical Engineering Intern — Summer 2027", "location": "Dallas, TX",
+    "url": "https://example.org/", "description": "For demonstration only, not an actual posting. Currently enrolled in a bachelor's degree program in Electrical Engineering. Electrical engineering, power distribution, controls, multidisciplinary design teams, and Python.",
+    "published": "", "is_demo": true
+  },
+  {
+    "key": "demo:example:software", "provider": "demo", "company": "DEMO Software Company",
+    "title": "Marketing Coordinator", "location": "Atlanta, GA",
+    "url": "https://example.org/", "description": "For demonstration only. Not an engineering internship.",
+    "published": "", "is_demo": true
+  }
+]

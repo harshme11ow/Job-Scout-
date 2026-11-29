@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Job Scout — Local Job Dashboard</title><style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121b30;--line:#27344b;--text:#f1f5fa;--muted:#a6b5cb;--accent:#72bdff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;line-height:1.5}
+    .wrap{max-width:1130px;margin:0 auto;padding:36px 20px 70px}header{margin-bottom:24px}
+    .eyebrow{color:var(--accent);letter-spacing:.18em;font-size:.75rem;font-weight:800;text-transform:uppercase}
+    h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.05em;line-height:1.1;margin:12px 0}
+    .subtitle{color:var(--muted);max-width:800px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}
+    .kpi{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+    .kpi b{display:block;font-size:2rem;line-height:1.1}.kpi span{font-size:.85rem;color:var(--muted)}
+    .bar{display:flex;gap:10px;align-items:center;margin:25px 0}.bar input,.bar select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px;color:var(--text);font-size:.95rem}.bar input{flex:1;min-width:50px}
+    #count{color:var(--muted);font-size:.82rem;white-space:nowrap}.jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .job{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:21px;display:flex;flex-direction:column;gap:10px}
+    .job-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.company{text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;color:var(--accent);font-weight:700}
+    h2{font-size:1.24rem;line-height:1.25;margin:7px 0 0;letter-spacing:-.02em}.score{font-size:1.6rem;font-weight:800;line-height:1;white-space:nowrap}.score span{font-size:.72rem;color:var(--muted)}
+    .meta{font-size:.82rem;color:var(--muted)}.status{color:#9ce7bc;font-weight:700;font-size:.72rem}.job p{color:#bdc9d9;font-size:.9rem;margin:0}
+    details{font-size:.86rem;color:var(--muted)}summary{cursor:pointer;color:#c4d9f6;font-weight:600}details ul{margin:10px 0;padding-left:22px}.flag{padding:5px 0;color:#f4cd88}
+    footer{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:13px;border-top:1px solid var(--line)}
+    footer a{background:#255c99;color:#fff;text-decoration:none;border-radius:8px;padding:9px 13px;font-size:.83rem;font-weight:700}footer a:hover{background:#3578bc}
+    code{font-size:.68rem;color:#8e9db5;overflow-wrap:anywhere} .tip{background:#11243a;border-left:3px solid var(--accent);padding:13px 18px;color:#c7daeb;margin:15px 0 22px;font-size:.89rem}
+    @media(max-width:760px){.jobs{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar input{min-width:100%}}
+    </style></head>
+    <body><main class="wrap"><header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
+    <h1>Find it early. Track it locally.</h1><div class="subtitle">Summer 2027 internship opportunities matched against your selected skills. Relevance scores are heuristic, not probabilities of an interview or offer.</div></header>
+    <section class="kpis"><div class="kpi"><b>2</b><span>Tracked opportunities</span></div><div class="kpi"><b>78</b><span>Average relevance</span></div><div class="kpi"><b>0</b><span>Saved</span></div><div class="kpi"><b>0</b><span>Interviews</span></div></section>
+    <div class="tip"><strong>Job Scout is read-only.</strong> Clicking a job opens the employer application page; this tool never fills or submits applications. Run <code>py -3 -m job_scout status JOB_ID saved</code> in VS Code to track one.</div>
+    <div class="bar"><input aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…"><select id="min" aria-label="Minimum match score"><option value="0">All scores</option><option value="40">40+</option><option value="60">60+</option><option value="80">80+</option></select><span id="count"></span></div>
+    <section class="jobs"><article class="job" data-search="DEMO Aerospace Company Avionics Electrical Engineering Intern - Summer 2027 Atlanta, GA" data-score="97">
+          <div class="job-head"><div><div class="company">DEMO Aerospace Company</div><h2>Avionics Electrical Engineering Intern - Summer 2027</h2></div>
+          <div class="score">97<span>/100</span></div></div>
+          <div class="meta">📍 Atlanta, GA &nbsp; · &nbsp; Demo &nbsp; · &nbsp;
+           <span class="status">DEMO · NOT LIVE</span></div>
+          <p>For demonstration only, not an actual posting. Work with satellite avionics, PCB schematics, I2C, Python, hardware testing, and embedded systems. Must meet U.S. persons export controlled eligibility.</p>
+          <details><summary>Why it matched + items to verify</summary><ul><li>Summer 2027 clearly mentioned</li><li>Relevant engineering specialty in title</li><li>Skills mentioned: pcb, circuit design, embedded, satellite, avionics</li><li>Focus areas: avionics, hardware, embedded</li><li>Preferred location</li></ul><div class="flag">⚠ Check citizenship/export-control/security eligibility yourself</div></details>
+          <footer><a href="https://example.org/" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>
+          <code>demo:example:avionics</code></footer></article><article class="job" data-search="DEMO ONLY Electrical Engineering Intern — Summer 2027 Dallas, TX" data-score="60">
+          <div class="job-head"><div><div class="company">DEMO ONLY</div><h2>Electrical Engineering Intern — Summer 2027</h2></div>
+          <div class="score">60<span>/100</span></div></div>
+          <div class="meta">📍 Dallas, TX &nbsp; · &nbsp; Demo &nbsp; · &nbsp;
+           <span class="status">DEMO · NOT LIVE</span></div>
+          <p>For demonstration only, not an actual posting. Electrical engineering, power distribution, controls, multidisciplinary design teams, and Python.</p>
+          <details><summary>Why it matched + items to verify</summary><ul><li>Summer 2027 clearly mentioned</li><li>Relevant engineering specialty in title</li><li>Skills mentioned: electrical engineering, python, multidisciplinary</li><li>Focus areas: power, controls</li></ul><div class="flag">⚠ Outside preferred region; relocation preference not set</div></details>
+          <footer><a href="https://example.org/" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>
+          <code>demo:example:power</code></footer></article></section>
+    <p class="subtitle" style="margin-top:24px;font-size:.8rem">Generated locally 2026-11-17 22:14. Official postings may change or close. No tracking scripts or third-party assets.</p>
+    </main><script>const input=document.getElementById('filter');const min=document.getElementById('min');const cards=[...document.querySelectorAll('.job')];
+    function update(){let n=0;for(const card of cards){const visible=card.dataset.search.toLowerCase().includes(input.value.toLowerCase())&&Number(card.dataset.score)>=Number(min.value);card.style.display=visible?'':'none';if(visible)n++}document.getElementById('count').textContent=n+' displayed';}
+    input.addEventListener('input',update);min.addEventListener('change',update);update();</script></body></html>

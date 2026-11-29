@@ -1,0 +1,16 @@
+[
+  {"provider":"lever","slug":"hermeus","company":"Hermeus","enabled":true},
+  {"provider":"greenhouse","slug":"vardaspace","company":"Varda Space Industries","enabled":true},
+  {"provider":"greenhouse","slug":"amca","company":"AMCA","enabled":true},
+  {"provider":"greenhouse","slug":"astronicscorporation","company":"Astronics","enabled":true},
+  {"provider":"greenhouse","slug":"astranis","company":"Astranis","enabled":true},
+  {"provider":"ashby","slug":"shield","company":"Shield AI","enabled":true},
+  {"provider":"ashby","slug":"Antares","company":"Antares","enabled":true},
+  {"provider":"ashby","slug":"persona.ai","company":"Persona AI","enabled":true},
+  {"provider":"ashby","slug":"allen-control-systems","company":"Allen Control Systems","enabled":true},
+  {"provider":"ashby","slug":"Astro-Mechanica","company":"Astro Mechanica","enabled":true},
+  {"provider":"ashby","slug":"NorthwoodSpace","company":"Northwood Space","enabled":true},
+  {"provider":"ashby","slug":"forgeatomics","company":"Forge Atomics","enabled":true},
+  {"provider":"ashby","slug":"rivianvw.tech","company":"Rivian + Volkswagen Group Technologies","enabled":true},
+  {"provider":"ashby","slug":"cyvl","company":"Cyvl","enabled":true}
+]

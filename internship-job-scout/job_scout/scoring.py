@@ -1,0 +1,182 @@
+"""Deterministic explainable heuristic; scores are NOT hiring probabilities."""
+import re
+from .locations import location_match
+from .models import Result
+
+ROLE_PATTERN = re.compile(r"electrical|electronics|avionics|embedded|firmware|hardware|power|controls|electromechanical|systems? engineer|test engineer|engineering intern|engineer intern", re.I)
+INTERNSHIP_PATTERN = re.compile(r"\bintern(?:ship)?\b", re.I)
+TERM_PATTERN = re.compile(r"\b(spring|summer|fall|autumn|winter)\s*[-–/]?\s*(20\d{2})\b|\b(20\d{2})\s*[-–/]?\s*(spring|summer|fall|autumn|winter)\b", re.I)
+UNDERGRADUATE = re.compile(r"\b(?:bachelor(?:['’]s|s)?|b\.?s\.?(?:e\.?)?|b\.?eng\.?|undergrad(?:uate)?s?|four[- ]year degree)\b", re.I)
+ENROLLMENT = re.compile(r"\b(?:pursu(?:e|ing)|enrolled|students?|degree candidates?|majoring)\b", re.I)
+FIELD_INTRO = re.compile(
+    r"\b(?:degree|program|major|students?|bachelor(?:['’]s|s)?|b\.?s\.?|b\.?eng\.?|majoring)"
+    r"(?:\s*(?:,\s*(?:or\s+)?|\bor\b\s*)(?:m\.?s\.?|ph\.?d\.?))*\s+in\s+", re.I
+)
+GRADUATE_LEVEL = re.compile(r"\b(?:master['’]s|m\.?s\.?|ph\.?d\.?|graduate (?:degree|program|student))\b", re.I)
+CLASS_YEARS = ("freshman", "sophomore", "junior", "senior")
+CLASS_YEAR = re.compile(r"\b(freshm[ae]n|sophomores?|juniors?|seniors?)\b", re.I)
+ACADEMIC_CLASS = re.compile(
+    r"\b(?:rising|entering|going into|only|must be|must have|at least|"
+    r"standing|year|students?|pursuing|required)\b|\b(?:freshmen|sophomores|juniors|seniors)\b", re.I
+)
+GRADUATE_ONLY = re.compile(
+    r"\b(?:graduate students? only|only graduate students?|"
+    r"must be (?:a )?(?:graduate|master['’]s|ph\.?d\.?) student|"
+    r"(?:a )?(?:master['’]s|ph\.?d\.?) (?:degree |students? )?required|"
+    r"must be (?:currently )?(?:enrolled in|pursuing) (?:a )?(?:graduate|master['’]s|ph\.?d\.?)\b)", re.I
+)
+DEGREE_COMPLETION_REQUIRED = re.compile(
+    r"\b(?:must have|and(?: have)?) (?:already )?(?:graduated|completed (?:a|your) degree)\b", re.I
+)
+GRADUATION_WINDOW = re.compile(
+    r"\b(?:graduat\w*|return(?:ing)? to school)\b[^.!?\n]{0,100}\b20\d{2}\b", re.I
+)
+OTHER_DATE = re.compile(r"\b(?:graduat\w*|return(?:ing)? to school|application deadline|applications (?:open|close))\b", re.I)
+
+# Normalize common technical terms without claiming every variant is on a resume.
+ALIASES = {
+    "pcb": [r"\bpcbs?\b", r"printed circuit boards?", r"\bpcbas?\b"],
+    "circuit design": [r"circuit design", r"schematic", r"circuit board"],
+    "embedded": [r"embedded", r"firmware"],
+    "microcontroller": [r"microcontrollers?", r"\bmcu\b", r"\besp32\b", r"\bstm32\b"],
+    "satellite": [r"satellites", r"satellite", r"spacecraft", r"cubesat"],
+    "avionics": [r"avionics"],
+    "electronics": [r"electronic(s)?", r"electrical systems"],
+    "powertrain": [r"powertrain", r"electric vehicle", r"motor control"],
+    "can bus": [r"\bcan[- ]?bus\b", r"\bcan protocol\b", r"\bcan network\b"],
+    "i2c": [r"\bi2c\b", r"\bi²c\b"],
+    "python": [r"\bpython\b"],
+    "c programming": [r"\bc programming\b", r"embedded c\b", r"\bc/c\+\+\b"],
+    "hardware testing": [r"hardware test", r"test bench", r"prototyp", r"validation", r"oscilloscope"],
+    "electrical engineering": [r"electrical engineer", r"electrical design", r"electrical systems"],
+    "multidisciplinary": [r"cross.functional", r"multidisciplinary", r"interdisciplinary"],
+}
+LOCATION_POINTS = {"preferred": 18, "exception": 7, "hub": 4}
+
+
+def has_phrase(text, phrase):
+    patterns = ALIASES.get(phrase, [rf"\b{re.escape(phrase)}\b"])
+    return any(re.search(p, text, flags=re.I) for p in patterns)
+
+
+def posting_terms(text):
+    return {((season or reverse_season).lower(), year or reverse_year)
+            for season, year, reverse_year, reverse_season in TERM_PATTERN.findall(text)}
+
+
+def accepts_degree(clauses, profile):
+    majors = [profile["degree"], *profile.get("related_degrees", [])]
+    if any(DEGREE_COMPLETION_REQUIRED.search(clause) for clause in clauses):
+        return False
+    has_undergraduate_level = any(
+        UNDERGRADUATE.search(clause) and ENROLLMENT.search(clause) for clause in clauses
+    )
+    if not has_undergraduate_level:
+        return False
+    for clause in clauses:
+        field_intro = FIELD_INTRO.search(clause)
+        if field_intro and ENROLLMENT.search(clause) and (
+            UNDERGRADUATE.search(clause) or not GRADUATE_LEVEL.search(clause)
+        ):
+            fields = clause[field_intro.end():]
+            if any(re.search(rf"\b{re.escape(major)}\b", fields, re.I) for major in majors):
+                return True
+    return False
+
+
+def compatible_class(clauses, class_year):
+    """Return whether the class is accepted and whether the posting says so explicitly."""
+    class_index = CLASS_YEARS.index(class_year)
+    explicitly_accepted = False
+    for clause in clauses:
+        if not ACADEMIC_CLASS.search(clause):
+            continue
+        if re.search(rf"\b(?:excluding|excludes|no|not open to) {class_year}s?\b", clause, re.I):
+            return False, False
+        # Job titles such as "junior engineer" describe the role, not a class year.
+        clause = re.sub(r"\b(?:junior|senior)\s+(?:(?:\w+ )?engineers?|staff|team|leadership)\b",
+                        "", clause, flags=re.I)
+        years = {match.lower().rstrip("s").replace("freshmen", "freshman")
+                 for match in CLASS_YEAR.findall(clause)}
+        if not years:
+            continue
+        if re.search(r"\b(?:at least|or (?:later|higher|above)|and (?:up|above)|minimum)\b", clause, re.I):
+            years.update(CLASS_YEARS[min(CLASS_YEARS.index(year) for year in years):])
+        if class_year not in years:
+            # A rising senior is usually in junior year when applying.
+            if class_year == "junior" and re.search(r"\brising seniors?\b", clause, re.I):
+                continue
+            if not re.search(r"\b(?:preferred|preference|ideally)\b", clause, re.I):
+                return False, False
+        else:
+            explicitly_accepted = True
+    return True, explicitly_accepted
+
+
+def qualification_clauses(description):
+    return re.split(r"\n+|(?<=\w{3}\.)\s+|(?<=[!?])\s+", description)
+
+
+def eligible(job, profile):
+    title = job.title
+    if not INTERNSHIP_PATTERN.search(title):
+        return False
+    target = (profile["target_season"].lower(), str(profile["target_year"]))
+    title_terms = posting_terms(title)
+    if title_terms and target not in title_terms:
+        return False
+    title_seasons = re.findall(r"\b(?:fall|autumn|winter|spring|summer)\b", title.lower())
+    if title_seasons and target[0] not in title_seasons:
+        return False
+    clauses = qualification_clauses(job.description)
+    if target not in title_terms:
+        title_years = re.findall(r"\b20\d{2}\b", title)
+        if title_years and target[1] not in title_years:
+            return False
+        if not any(target in posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)):
+            return False
+    location = location_match(job, profile)
+    if not location or (location[0] != "exception" and not ROLE_PATTERN.search(title)):
+        return False
+    class_ok, _ = compatible_class(clauses, profile["class_year"])
+    return (class_ok and not any(GRADUATE_ONLY.search(clause) and not UNDERGRADUATE.search(clause)
+                                 for clause in clauses)
+            and accepts_degree(clauses, profile))
+
+
+def score(job, profile):
+    title = job.title.lower()
+    text = (job.title + "\n" + job.description).lower()
+    total = 31   # matching role, term, and degree already checked by eligible()
+    target = f'{profile["target_season"].title()} {profile["target_year"]}'
+    reasons = [f"{target} internship", "Accepts an undergraduate degree in a matching field"]
+    flags = []
+    _, explicit_class = compatible_class(qualification_clauses(job.description), profile["class_year"])
+    if explicit_class:
+        total += 5
+        reasons.append(f'Posting accepts {profile["class_year"]}-year students')
+    else:
+        flags.append(f'Confirm {profile["class_year"]}-year eligibility')
+    if GRADUATION_WINDOW.search(job.description):
+        flags.append("Check the graduation or return-to-school dates")
+    if re.search(r"electrical|electronics|avionics|hardware|embedded", title):
+        total += 12
+        reasons.append("Relevant engineering specialty in title")
+    matched = [(skill, int(weight)) for skill, weight in profile.get("skills", {}).items() if has_phrase(text, skill)]
+    matched.sort(key=lambda x: -x[1])
+    total += min(27, sum(w for _, w in matched))
+    if matched:
+        reasons.append("Skills mentioned: " + ", ".join(s for s, _ in matched[:5]))
+    interests = [(term, int(weight)) for term, weight in profile.get("interests", {}).items() if has_phrase(text, term)]
+    interests.sort(key=lambda x: -x[1])
+    total += min(18, sum(w for _, w in interests))
+    if interests:
+        reasons.append("Focus areas: " + ", ".join(s for s, _ in interests[:3]))
+    location = location_match(job, profile)
+    if location:
+        tier, reason = location
+        total += LOCATION_POINTS[tier]
+        reasons.append(reason)
+    if re.search(r"\b(u\.s\. persons?|us persons?|security clearance|citizenship|export.controlled|itar)\b", text):
+        flags.append("Check citizenship/export-control/security eligibility yourself")
+    return Result(score=max(0, min(100, total)), reasons=tuple(reasons), flags=tuple(flags))

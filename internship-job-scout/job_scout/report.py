@@ -1,0 +1,398 @@
+"""Static, local, self-contained HTML report; NO web telemetry or form submission."""
+import html
+import json
+from datetime import datetime
+from pathlib import Path
+from .models import posting_date_label
+from .store import APPLICATION_STATUSES
+
+
+def h(value):
+    return html.escape(str(value), quote=True)
+
+
+def _job_cards(rows, live, initially_hidden=False):
+    cards = []
+    hidden = ' hidden' if initially_hidden else ''
+    for row in rows:
+        reasons = json.loads(row["reasons"])
+        flags = json.loads(row["flags"])
+        badge_text = "DEMO · NOT LIVE" if row["is_demo"] else row["status"].upper()
+        why = "".join(f"<li>{h(reason)}</li>" for reason in reasons) or "<li>No strong keyword overlap yet</li>"
+        notices = "".join(f'<div class="flag">⚠ {h(flag)}</div>' for flag in flags)
+        desc = (row["description"] or "").strip().replace("\n", " ")[:380]
+        date = posting_date_label(row["provider"], row["published"])
+        save_button = '' if row["is_demo"] else '<button class="save" type="button" hidden>Save internship</button>'
+        application_button = ''
+        if live and not row["is_demo"]:
+            applied = row["status"] in APPLICATION_STATUSES
+            text = "Mark as not applied" if applied else "Mark as applied"
+            application_button = f'<button class="save application-toggle" type="button" data-applied="{str(applied).lower()}">{text}</button>'
+        cards.append(f'''<article class="job" data-key="{h(row['key'])}" data-score="{row['score']}" data-posted="{h(row['published'])}"{hidden}>
+          <div class="job-head"><div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
+          <div class="score">{row['score']}<span>/100</span></div></div>
+          <div class="meta">📍 <span class="location">{h(row['location'])}</span> &nbsp; · &nbsp; {h(row['provider'].title())} &nbsp; · &nbsp;
+           <span class="status">{h(badge_text)}</span></div>
+          <div class="meta posted">{h(date)}</div>
+          <p>{h(desc)}{'…' if len(row['description'])>380 else ''}</p>
+          <details><summary>Why it matched + items to verify</summary><ul>{why}</ul>{notices}</details>
+          <footer><div class="job-actions"><a href="{h(row['url'])}" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>{save_button}{application_button}</div>
+          <code>{h(row['key'])}</code></footer></article>''')
+    return ''.join(cards)
+
+
+def _report_style():
+    return '''
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121b30;--line:#27344b;--text:#f1f5fa;--muted:#a6b5cb;--accent:#72bdff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;line-height:1.5}
+    .wrap{max-width:1130px;margin:0 auto;padding:36px 20px 70px}header{margin-bottom:24px}
+    .eyebrow{color:var(--accent);letter-spacing:.18em;font-size:.75rem;font-weight:800;text-transform:uppercase}
+    h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.05em;line-height:1.1;margin:12px 0}
+    .subtitle{color:var(--muted);max-width:800px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}
+    .kpi{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+    .kpi b{display:block;font-size:2rem;line-height:1.1}.kpi span{font-size:.85rem;color:var(--muted)}
+    .bar{display:flex;gap:10px;align-items:center;margin:25px 0}.bar input[type="search"],.bar select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px;color:var(--text);font-size:.95rem}.bar input[type="search"]{flex:1;min-width:50px}
+    #count{color:var(--muted);font-size:.82rem;white-space:nowrap}.jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .job{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:21px;display:flex;flex-direction:column;gap:10px}
+    .job-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.company{text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;color:var(--accent);font-weight:700}
+    h2{font-size:1.24rem;line-height:1.25;margin:7px 0 0;letter-spacing:-.02em}.score{font-size:1.6rem;font-weight:800;line-height:1;white-space:nowrap}.score span{font-size:.72rem;color:var(--muted)}
+    .meta{font-size:.82rem;color:var(--muted)}.status{color:#9ce7bc;font-weight:700;font-size:.72rem}.job p{color:#bdc9d9;font-size:.9rem;margin:0}
+    details{font-size:.86rem;color:var(--muted)}summary{cursor:pointer;color:#c4d9f6;font-weight:600}details ul{margin:10px 0;padding-left:22px}.flag{padding:5px 0;color:#f4cd88}
+    footer{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:13px;border-top:1px solid var(--line)}
+    footer a{background:#255c99;color:#fff;text-decoration:none;border-radius:8px;padding:9px 13px;font-size:.83rem;font-weight:700}footer a:hover{background:#3578bc}
+    .save{cursor:pointer;border:1px solid var(--accent);border-radius:8px;padding:8px 12px;background:transparent;color:var(--accent);font:inherit;font-size:.83rem}.save:hover{background:#11243a}
+    code{font-size:.68rem;color:#8e9db5;overflow-wrap:anywhere}.saved-filter{white-space:nowrap}.saved-history{margin-top:24px}
+    .scan-controls{padding:14px 16px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+    .scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.scan-controls p{margin:8px 0 0;color:var(--muted);font-size:.9rem}
+    .scan-actions button:disabled{cursor:default;opacity:.55}
+    .page-nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}.page-nav a{color:var(--accent)}.page-nav [aria-current]{color:var(--text)}
+    .job-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .outcome-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+    .outcome-form label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+    .outcome-form select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+    [hidden]{display:none!important}
+    @media(max-width:760px){.jobs{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar input[type="search"]{min-width:100%}}
+    '''
+
+
+def _report_page(title, content, script=''):
+    script_element = f'<script>{script}</script>' if script else ''
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{h(title)} · Job Scout</title><style>{_report_style()}</style></head>
+    <body><main class="wrap">{content}</main>{script_element}</body></html>'''
+
+
+def _navigation(current):
+    links = []
+    for path, label in (('/', 'Internship matches'), ('/saved', 'Saved jobs'), ('/applications', 'Applications')):
+        active = ' aria-current="page"' if path == current else ''
+        links.append(f'<a href="{path}"{active}>{label}</a>')
+    return f'<nav class="page-nav" aria-label="Job Scout pages">{"".join(links)}</nav>'
+
+
+def dashboard_html(rows, scan_revision=None, saved_page=False):
+    live = scan_revision is not None or saved_page
+    cards = _job_cards(rows, live, initially_hidden=saved_page)
+    interviewed = sum(row["status"] == "interview" for row in rows)
+    average = round(sum(row["score"] for row in rows)/len(rows)) if rows else 0
+    script = '''
+    const input = document.getElementById('filter');
+    const min = document.getElementById('min');
+    const savedOnly = document.getElementById('saved-only');
+    const history = document.getElementById('saved-history');
+    const message = document.getElementById('save-message');
+    const emptyReport = document.getElementById('empty-report');
+    const storageKey = 'job-scout:saved:v1';
+    const cards = [...document.querySelectorAll('[data-key]')].map(card => ({
+        card,
+        key: card.dataset.key,
+        job: {
+            title: card.querySelector('h2').textContent,
+            company: card.querySelector('.company').textContent,
+            location: card.querySelector('.location').textContent,
+            date: card.querySelector('.posted').textContent,
+            score: Number(card.dataset.score),
+            published: card.dataset.posted,
+            url: card.querySelector('footer a').href
+        },
+        button: card.querySelector('.save:not(.application-toggle)')
+    }));
+    const reportKeys = new Set(cards.map(({key}) => key));
+    let saved = new Map();
+
+    function readSaved() {
+        const entries = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        return new Map(entries.filter(entry => Array.isArray(entry) &&
+            typeof entry[0] === 'string' && typeof entry[1]?.title === 'string'));
+    }
+
+    function toggleSaved(key, job) {
+        try {
+            const updated = readSaved();
+            if (updated.has(key)) updated.delete(key);
+            else updated.set(key, job);
+            localStorage.setItem(storageKey, JSON.stringify([...updated]));
+            saved = updated;
+            message.textContent = '';
+            update();
+        } catch {
+            message.textContent = 'Could not change your saved internships. Check that browser storage is enabled.';
+        }
+    }
+
+    function matches(job, query) {
+        return [job.title, job.company, job.location].join(' ').toLowerCase().includes(query)
+            && job.score >= Number(min.value);
+    }
+
+    function savedCard(key, job) {
+        const card = document.createElement('article');
+        card.className = 'job';
+        const title = document.createElement('h2');
+        title.textContent = job.title;
+        const meta = document.createElement('p');
+        meta.textContent = [job.company, job.location, job.date, job.score + '/100'].join(' · ');
+        const footer = document.createElement('footer');
+        if (typeof job.url === 'string' && job.url.startsWith('https://')) {
+            const link = document.createElement('a');
+            link.href = job.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Open official posting ↗';
+            footer.append(link);
+        }
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'save';
+        remove.textContent = 'Remove from saved';
+        remove.addEventListener('click', () => toggleSaved(key, job));
+        footer.append(remove);
+        card.append(title, meta, footer);
+        return card;
+    }
+
+    function update() {
+        const query = input.value.trim().toLowerCase();
+        let visible = 0;
+        for (const {card, key, job, button} of cards) {
+            const isSaved = saved.has(key);
+            if (button) button.textContent = isSaved ? 'Remove from saved' : 'Save internship';
+            card.hidden = !matches(job, query) || (savedOnly.checked && !isSaved);
+            if (!card.hidden) visible++;
+        }
+        const older = savedOnly.checked ? [...saved].filter(([key, job]) =>
+            !reportKeys.has(key) && matches(job, query)) : [];
+        older.sort(([, a], [, b]) => b.score - a.score ||
+            (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
+        history.hidden = !older.length;
+        history.querySelector('.jobs').replaceChildren(...older.map(([key, job]) => savedCard(key, job)));
+        document.getElementById('saved-count').textContent = saved.size;
+        document.getElementById('count').textContent = (visible + older.length) + ' displayed';
+        const emptySaved = document.getElementById('empty-saved');
+        emptySaved.textContent = saved.size ? 'No saved internships match these filters.' : 'Save an internship to see it here.';
+        emptySaved.hidden = !savedOnly.checked || Boolean(visible + older.length);
+        if (emptyReport) emptyReport.hidden = savedOnly.checked;
+    }
+
+    try {
+        saved = readSaved();
+        savedOnly.disabled = false;
+        for (const {button, key, job} of cards) {
+            if (!button) continue;
+            button.hidden = false;
+            button.addEventListener('click', () => toggleSaved(key, job));
+        }
+        window.addEventListener('storage', event => {
+            if (event.key !== storageKey && event.key !== null) return;
+            saved = readSaved();
+            update();
+        });
+    } catch {
+        message.textContent = 'Saving requires browser storage. Open the dashboard in a regular browser window.';
+    }
+    input.addEventListener('input', update);
+    min.addEventListener('change', update);
+    savedOnly.addEventListener('change', update);
+    update();
+    '''
+    scan_controls = ''
+    if scan_revision is not None and not saved_page:
+        scan_controls = f'''
+        <section class="scan-controls" aria-label="Scan controls" data-scan-revision="{scan_revision}">
+        <div class="scan-actions"><button class="save" id="scan-now" type="button" disabled>Scan now</button>
+        <label><input id="auto-scan" type="checkbox" disabled> Auto-scan<span id="scan-interval"></span></label></div>
+        <p id="scan-status" role="status">Checking scanner status…</p>
+        <p id="scan-refresh"></p></section>'''
+        script += '''
+        const scanControls = document.querySelector('[data-scan-revision]');
+        const scanButton = document.getElementById('scan-now');
+        const autoScan = document.getElementById('auto-scan');
+        const scanStatus = document.getElementById('scan-status');
+        const scanRefresh = document.getElementById('scan-refresh');
+        const intervalLabel = document.getElementById('scan-interval');
+        const filters = window.history.state?.scoutFilters;
+        if (filters) {
+            input.value = filters.query;
+            min.value = filters.min;
+            savedOnly.checked = filters.savedOnly && !savedOnly.disabled;
+            update();
+        }
+
+        let requesting = false;
+        let requestId = 0;
+        async function syncScanner(action) {
+            if (requesting && !action) return;
+            const currentRequest = ++requestId;
+            requesting = true;
+            if (action) {
+                scanButton.disabled = true;
+                autoScan.disabled = true;
+            }
+            try {
+                const response = await fetch(action || '/scan/status', {
+                    method: action ? 'POST' : 'GET', cache: 'no-store'
+                });
+                if (!response.ok) throw Error('Scanner request failed');
+                const state = await response.json();
+                if (currentRequest !== requestId) return;
+                if (state.revision !== Number(scanControls.dataset.scanRevision)) {
+                    window.history.replaceState({scoutFilters: {
+                        query: input.value, min: min.value, savedOnly: savedOnly.checked
+                    }}, '');
+                    location.reload();
+                    return;
+                }
+                autoScan.checked = state.auto;
+                autoScan.disabled = false;
+                scanButton.disabled = state.running;
+                intervalLabel.textContent = ' every ' + state.interval_minutes + ' minutes';
+                let summary = 'Ready to scan.';
+                if (state.running) {
+                    summary = 'Checking employer boards…';
+                } else if (state.last_result) {
+                    const last = state.last_result;
+                    if (last.success) {
+                        summary = (last.boards - last.failed.length) + ' of ' + last.boards + ' boards refreshed.';
+                    } else {
+                        summary = 'Scan failed at ' + new Date(last.finished_at).toLocaleString() + '.';
+                    }
+                    if (last.failed.length) summary += ' Failed boards: ' + last.failed.join(', ') + '.';
+                }
+                if (scanStatus.textContent !== summary) scanStatus.textContent = summary;
+                scanRefresh.textContent = state.last_refresh
+                    ? 'Latest data refresh: ' + new Date(state.last_refresh).toLocaleString()
+                    : 'No successful scan recorded yet.';
+            } catch {
+                if (currentRequest !== requestId) return;
+                scanStatus.textContent = 'Scanner disconnected. Keep the live dashboard terminal open.';
+                scanButton.disabled = true;
+                autoScan.disabled = true;
+            } finally {
+                if (currentRequest === requestId) requesting = false;
+            }
+        }
+
+        scanButton.addEventListener('click', () => syncScanner('/scan/now'));
+        autoScan.addEventListener('change', () => syncScanner('/scan/auto/' + (autoScan.checked ? 'on' : 'off')));
+        syncScanner();
+        setInterval(syncScanner, 3000);
+        '''
+
+    if live:
+        script += '''
+        const applicationMessage = document.getElementById('application-message');
+        for (const {card, key} of cards) {
+            const button = card.querySelector('.application-toggle');
+            if (!button) continue;
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                applicationMessage.textContent = '';
+                const applied = button.dataset.applied !== 'true';
+                try {
+                    const body = new URLSearchParams({job: key, value: applied ? 'yes' : 'no'});
+                    const response = await fetch('/applications/mark', {method: 'POST', body});
+                    if (!response.ok) throw Error('Application update failed');
+                    const result = await response.json();
+                    const badge = card.querySelector('.status');
+                    const interviews = document.getElementById('interview-count');
+                    if (interviews && badge.textContent === 'INTERVIEW' && result.status !== 'interview') {
+                        interviews.textContent = Number(interviews.textContent) - 1;
+                    }
+                    badge.textContent = result.status.toUpperCase();
+                    button.dataset.applied = String(applied);
+                    button.textContent = applied ? 'Mark as not applied' : 'Mark as applied';
+                    applicationMessage.textContent = applied ? 'Marked as applied.' : 'Marked as not applied.';
+                } catch {
+                    applicationMessage.textContent = 'Could not update the application. Try again.';
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+        '''
+    title = 'Saved jobs' if saved_page else 'Internship matches'
+    subtitle = '' if saved_page else '<div class="subtitle">Postings matched to your target term, class year, and degree. Read the eligibility flags before applying.</div>'
+    summary = f'''<section class="kpis"><div class="kpi"><b>{len(rows)}</b><span>Tracked opportunities</span></div>
+    <div class="kpi"><b>{average}</b><span>Average relevance</span></div>
+    <div class="kpi"><b id="saved-count">0</b><span>Saved in this browser</span></div>
+    <div class="kpi"><b id="interview-count">{interviewed}</b><span>Interviews</span></div></section>'''
+    if saved_page:
+        summary = '<p class="subtitle"><span id="saved-count">0</span> saved in this browser</p>'
+    saved_filter = '<input type="checkbox" id="saved-only" checked hidden>' if saved_page else (
+        '<label class="saved-filter"><input type="checkbox" id="saved-only" disabled> Saved only</label>'
+    )
+    empty_report = '' if saved_page else '<p id="empty-report">No jobs found yet. Run a scan in your VS Code terminal.</p>'
+    page = f'''<header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
+    <h1>{title}</h1>{subtitle}{_navigation('/saved' if saved_page else '/') if live else ''}</header>
+    {scan_controls}{summary}
+    <div class="bar"><input type="search" aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…"><select id="min" aria-label="Minimum match score"><option value="0">All scores</option><option value="40">40+</option><option value="60">60+</option><option value="80">80+</option></select>{saved_filter}<span id="count" role="status"></span></div>
+    <p id="save-message" class="subtitle" role="status"></p>
+    {'<p id="application-message" class="subtitle" role="status"></p>' if live else ''}
+    <section class="jobs">{cards or empty_report}</section>
+    <p id="empty-saved" class="subtitle" hidden></p>
+    <section id="saved-history" class="saved-history" hidden><h2>Saved outside this report</h2><div class="jobs"></div></section>
+    <p class="subtitle" style="margin-top:24px;font-size:.8rem">Generated locally {h(datetime.now().strftime('%Y-%m-%d %H:%M'))}. Official postings may change or close. No tracking scripts or third-party assets.</p>'''
+    return _report_page(title, page, script)
+
+
+def applications_html(rows, updated=False):
+    cards = []
+    for row in rows:
+        options = []
+        for status in APPLICATION_STATUSES:
+            label = 'Pending' if status == 'applied' else status.title()
+            selected = ' selected' if row['status'] == status else ''
+            options.append(f'<option value="{status}"{selected}>{label}</option>')
+        availability = ''
+        if not row['active']:
+            availability = '<div class="meta">Posting closed or removed</div>'
+        elif not row['matches_profile']:
+            availability = '<div class="meta">Outside current search</div>'
+        cards.append(f'''<article class="job">
+        <div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
+        <div class="meta">{h(row['location'])}</div>{availability}
+        <form class="outcome-form" method="post" action="/applications/outcome">
+        <input type="hidden" name="job" value="{h(row['key'])}">
+        <label>Outcome<select name="value">{''.join(options)}</select></label>
+        <button class="save" type="submit">Update outcome</button></form>
+        <footer><a href="{h(row['url'])}" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>
+        <form method="post" action="/applications/undo">
+        <input type="hidden" name="job" value="{h(row['key'])}">
+        <input type="hidden" name="value" value="no">
+        <button class="save" type="submit">Mark as not applied</button></form></footer>
+        </article>''')
+    content = '''<p>Mark a listing as applied on the internship matches page to start tracking it.</p>'''
+    if cards:
+        content = f'<section class="jobs">{"".join(cards)}</section>'
+    feedback = '<p class="subtitle" role="status">Outcome updated.</p>' if updated else ''
+    page = f'''<header><h1>Applications</h1>
+    {_navigation('/applications')}</header>{feedback}{content}'''
+    return _report_page('Applications', page)
+
+
+def render(rows, destination):
+    out = Path(destination)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(dashboard_html(rows), encoding="utf-8")
+    return out
