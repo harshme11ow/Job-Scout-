@@ -64,24 +64,28 @@ def posting_terms(text):
             for season, year, reverse_year, reverse_season in TERM_PATTERN.findall(text)}
 
 
-def accepts_degree(clauses, profile):
+def degree_fit(clauses, profile):
     majors = [profile["degree"], *profile.get("related_degrees", [])]
     if any(DEGREE_COMPLETION_REQUIRED.search(clause) for clause in clauses):
         return False
     has_undergraduate_level = any(
         UNDERGRADUATE.search(clause) and ENROLLMENT.search(clause) for clause in clauses
     )
-    if not has_undergraduate_level:
-        return False
+    stated_fields = False
     for clause in clauses:
         field_intro = FIELD_INTRO.search(clause)
         if field_intro and ENROLLMENT.search(clause) and (
             UNDERGRADUATE.search(clause) or not GRADUATE_LEVEL.search(clause)
         ):
             fields = clause[field_intro.end():]
+            stated_fields = True
             if any(re.search(rf"\b{re.escape(major)}\b", fields, re.I) for major in majors):
-                return True
-    return False
+                if has_undergraduate_level:
+                    return True
+                return None
+    if stated_fields or any(GRADUATE_LEVEL.search(clause) and ENROLLMENT.search(clause) for clause in clauses):
+        return False
+    return None
 
 
 def compatible_class(clauses, class_year):
@@ -133,15 +137,20 @@ def eligible(job, profile):
         title_years = re.findall(r"\b20\d{2}\b", title)
         if title_years and target[1] not in title_years:
             return False
-        if not any(target in posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)):
+        described = set().union(*(posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)))
+        if target not in described and (described or not profile.get("allow_uncertain_term", False)):
             return False
     location = location_match(job, profile)
-    if not location or (location[0] != "exception" and not ROLE_PATTERN.search(title)):
+    if not location:
         return False
     class_ok, _ = compatible_class(clauses, profile["class_year"])
+    degree = degree_fit(clauses, profile)
+    role_match = ROLE_PATTERN.search(title) or any(has_phrase(title, term) for term in profile.get("search_keywords", ()))
+    if not role_match and not (degree is True and (location[0] == "exception" or profile.get("allow_relevant_description", False))):
+        return False
     return (class_ok and not any(GRADUATE_ONLY.search(clause) and not UNDERGRADUATE.search(clause)
                                  for clause in clauses)
-            and accepts_degree(clauses, profile))
+            and (degree is True or degree is None and profile.get("allow_uncertain_degree", False)))
 
 
 def score(job, profile):
@@ -149,9 +158,23 @@ def score(job, profile):
     text = (job.title + "\n" + job.description).lower()
     total = 31   # matching role, term, and degree already checked by eligible()
     target = f'{profile["target_season"].title()} {profile["target_year"]}'
-    reasons = [f"{target} internship", "Accepts an undergraduate degree in a matching field"]
+    clauses = qualification_clauses(job.description)
+    term_key = (profile["target_season"].lower(), str(profile["target_year"]))
+    reasons = []
     flags = []
-    _, explicit_class = compatible_class(qualification_clauses(job.description), profile["class_year"])
+    if term_key in posting_terms(job.title) or any(
+        term_key in posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)
+    ):
+        reasons.append(f"{target} internship")
+    else:
+        total -= 8
+        flags.append(f"Confirm the posting is for {target}")
+    if degree_fit(clauses, profile) is True:
+        reasons.append("Accepts an undergraduate degree in a matching field")
+    else:
+        total -= 8
+        flags.append("Confirm the degree level and eligible majors")
+    _, explicit_class = compatible_class(clauses, profile["class_year"])
     if explicit_class:
         total += 5
         reasons.append(f'Posting accepts {profile["class_year"]}-year students')

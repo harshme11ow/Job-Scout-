@@ -9,19 +9,19 @@ Instructions for AI coding assistants (including the Codex VS Code extension) wo
 2. **Track:** maintain a local searchable history, status, and notes for each posting.
 3. **Notify:** alert the user about newly discovered relevant postings without repeat spam.
 
-**Do not add** AI resume tailoring, LLM/API calls, cover-letter generation, account login, application form filling, one-click application submission, bulk applying, applicant messaging, or anything that contacts employers. Do not add these even as a "helpful" extra unless the user explicitly changes project scope.
+**Do not add** AI resume tailoring, cover-letter generation, account login, application form filling, one-click application submission, bulk applying, applicant messaging, or anything that contacts employers. Do not add these even as a "helpful" extra unless the user explicitly changes project scope.
 
-Job Scout is **read-only with respect to employer sites**. The only deliberate outbound communication is fetching public job-feed data and sending user-configured email notifications to the user's chosen recipient. Never evade CAPTCHAs, bot checks, login restrictions, paywalls, rate limits, or a site's terms. Do not scrape LinkedIn, Indeed, Workday, or custom career portals by pretending an unsupported provider is supported.
+Job Scout is **read-only with respect to employer sites**. Outbound activity is limited to fetching public job feeds, optional structured internship assessments through the configured OpenAI model, and notifications to the user's configured recipients. Never evade CAPTCHAs, bot checks, login restrictions, paywalls, rate limits, or a site's terms. Do not scrape LinkedIn, Indeed, Workday, or custom career portals by pretending an unsupported provider is supported.
 
 ## 2. Environment and conventions
 
 - **Primary user environment:** Windows 11, VS Code, PowerShell, Python **3.11+**.
-- **Current dependencies:** Python standard library only. `requirements.txt` documents this; avoid third-party dependencies unless there is a demonstrated need and the user approves.
+- **Dependencies:** Python standard library for core discovery and storage, IANA `tzdata` on Windows for scheduling, and the official OpenAI SDK in `requirements-ai.txt` when AI is enabled. Keep the optional SDK off the deterministic path.
 - Run commands from the **project root** (`internship-job-scout/`) so `python -m job_scout` imports correctly.
 - Keep changes narrowly scoped and readable. Favor small functions, type hints where helpful, and useful error messages over abstractions/frameworks.
 - Use `pathlib.Path`, UTC timestamps for persisted events, parameterized SQL, and explicit JSON encoding/decoding.
 - Do not commit or overwrite user state in `data/`; it contains the SQLite database, statuses, personal notes, dashboards, exports, and alert history. `data/`, `.venv/`, `.env`, and `__pycache__/` are Git-ignored.
-- Never hard-code or log credentials, API keys, personal email addresses, or private notes. SMTP credentials come from `JOB_SCOUT_SMTP_USER` and `JOB_SCOUT_SMTP_PASSWORD`, **not** JSON config or source control.
+- Never hard-code or log credentials, API keys, personal email addresses, or private notes. Use `JOB_SCOUT_SMTP_USER`, `JOB_SCOUT_SMTP_PASSWORD`, `OPENAI_API_KEY`, `PUSHOVER_USER_KEY`, and `PUSHOVER_APP_TOKEN` in the environment for credentials. Keep them out of config, logs, fixtures, and source control.
 
 ## 3. Repository map
 
@@ -32,15 +32,19 @@ Job Scout is **read-only with respect to employer sites**. The only deliberate o
 | `job_scout/models.py` | Immutable `Job` and scoring `Result` dataclasses |
 | `job_scout/scoring.py` | Deterministic internship/role eligibility, weighted relevance score (0–100), reasons and warnings |
 | `job_scout/store.py` | SQLite schema, per-board scan transactions, deduplication, user statuses/notes, alert delivery records |
-| `job_scout/notify.py` | Per-channel deduplicated log, Windows desktop, and opt-in SMTP digests |
+| `job_scout/notify.py` | Independent immediate and daily delivery via log, Windows desktop, SMTP, and Pushover |
+| `job_scout/analysis.py` | Tool-free structured assessments, evidence checks, cache, budget reservations, and usage summaries |
+| `job_scout/scheduling.py` | Platform-neutral scheduling policy and per-database process lock |
+| `job_scout/v2_schema.py` | Additive scan, AI, and notification tables |
 | `job_scout/report.py` | Self-contained, offline HTML dashboard; safely escapes job-feed text |
 | `config/sources.json` | Enabled employer boards: provider, slug, company, enabled |
 | `config/profile.json` | Summer/year, skills/interests, preferred states, relocation preference |
-| `config/notifications.json` | Minimum score and log/desktop/email settings; **no secrets** |
+| `config/notifications.json` | Immediate and digest thresholds plus channel settings |
+| `config/ai.json`, `config/schedule.json` | AI models and limits, scan interval, and digest time zone |
 | `tests/test_scout.py` | Offline standard-library `unittest` coverage |
 | `examples/` | Fictional example data and dashboard; never treat as live jobs |
 | `START_SCOUT_WINDOWS.bat` | Windows launcher |
-| `INSTALL_DAILY_CHECK.ps1`, `UNINSTALL_DAILY_CHECK.ps1` | 9 a.m. Windows Task Scheduler registration/removal |
+| `INSTALL_DAILY_CHECK.ps1`, `UNINSTALL_DAILY_CHECK.ps1` | Explicit installation/removal of the Windows scheduler dispatcher |
 
 Supported feed providers are **Greenhouse, Lever, Ashby only**. Additional providers must be separately researched, implemented, tested, and approved. A board appearing in `sources.json` does **not** guarantee it remains active or has any relevant vacancies. Keep source URLs official; do not fabricate listings or claim market-wide coverage.
 
@@ -68,20 +72,22 @@ py -3 -m job_scout watch --every-minutes 360
 py -3 -m job_scout export
 ```
 
-The default alert threshold is 55 in `config/notifications.json`; the score is a **keyword-based ranking**, never a hiring likelihood, eligibility guarantee, or offer prediction. In CI and tests, avoid real external requests, sending actual emails, opening a browser, registering scheduled tasks, or modifying the user's live DB. Use temporary directories, fixtures, and mocks. Explicitly state if live connectivity or desktop notifications were not tested.
+The default immediate threshold is 75 and the daily digest threshold is 55 in `config/notifications.json`; the score is a **keyword-based ranking**, never a hiring likelihood, eligibility guarantee, or offer prediction. In CI and tests, avoid real external requests, sending actual emails, opening a browser, registering scheduled tasks, or modifying the user's live DB. Use temporary directories, fixtures, and mocks. Explicitly state if live connectivity or desktop notifications were not tested.
 
 ## 5. Critical behavioral invariants — preserve these
 
-1. **First successful scan is a per-board baseline.** Existing listings on that board must not trigger a backlog of notifications by default. Only `scan --alert-on-first-scan` opts in. Adding a new board later has its own independent baseline.
+1. **First successful scan is a per-board baseline.** Existing listings on that board must not trigger a backlog of notifications by default. Only `scan --alert-on-first-scan` opts in. The first V2 scan of an existing board establishes its own baseline and preserves all prior delivery records. A new board also has an independent baseline.
 2. **A failed or incomplete feed must not close previously saved jobs.** Only mark a board's absent jobs inactive after a successful, complete fetch/parse of that board. Successful boards can still update if a different board fails.
 3. **Stable IDs and duplicate suppression matter.** Preserve stable keys such as `lever:company:posting_id`, and deduplicate equivalent canonical posting URLs without deleting user metadata.
 4. **Tracking data survives rescans.** Preserve each job's `status`, `notes`, original `seen_at`, and alert history even when its description changes, it closes, or it reappears.
-5. **Notifications are per channel and at-most-once after successful delivery.** Log, desktop, and SMTP use independent `deliveries` rows; mark a channel delivered only after that channel succeeds. A failed channel must remain retryable; a successful one must not be resent. Alerts require an active, non-demo, notifiable job above threshold and must exclude archived/rejected jobs.
+5. **Notifications are per channel and at-most-once after successful delivery.** Log, desktop, SMTP, and Pushover use independent delivery records. Persist send claims before calling a provider. Retry a definitive failure and hold uncertain deliveries for manual reconciliation. Alerts require an active, non-demo, notifiable job above threshold and must exclude archived/rejected jobs.
 6. **Demo content is unmistakably fake.** Never alert on `is_demo` rows or mix them into default dashboards, exports, or live results.
 7. **User status is informational only.** `status ... applied` records an action the user completed manually; Job Scout never applies on their behalf.
 8. **Always escape untrusted strings** in HTML reports, shell/PowerShell, SQL, and notifications. Job titles, descriptions, company labels, and URLs come from external feeds and are untrusted data. Do not inject them into executable scripts, raw HTML, or arbitrary command-line arguments.
 9. **Conservative networking:** use public read-only HTTPS job APIs, reasonable timeouts, bounded response sizes, and modest request concurrency. Do not quietly add tracking/telemetry, scraping proxies, cookie capture, or auth flows.
-10. **Location and date are relevance signals, not verified eligibility.** Georgia currently scores positively, but jobs elsewhere can appear. The target is Summer 2027 as configured; uncertain dates and work authorization requirements must be flagged for the user to verify.
+10. **Eligibility requires verification.** Preserve the U.S. location configuration. Flag unstated dates, qualifications, and work authorization. Keep deterministic ranking independent of optional AI.
+11. **AI is opt-in.** Assess only queued or explicitly requested jobs, disable tools, validate quoted evidence, and reserve spending before every attempt. Cache by job, content, profile, prompt, model, and stage. Keep ambiguous charges reserved and preserve deterministic scans when AI fails.
+12. **Scheduling is explicit.** Share the scan and delivery lock across manual scans, the live dashboard, watch mode, and scheduler ticks. Keep OS task installation and removal user-initiated.
 
 ## 6. Common change recipes
 
@@ -95,7 +101,7 @@ The default alert threshold is 55 in `config/notifications.json`; the score is a
 
 **Change persistence/schema:** Consider existing SQLite databases and provide a backward-compatible migration. Do not reset the database or drop tracking history as a shortcut. Protect `status`, `notes`, `deliveries`, and original `seen_at`.
 
-**Change the dashboard:** Keep it local/offline, responsive, accessible, searchable, and safe against HTML/JS injection; do not introduce CDN dependencies or third-party analytics without explicit approval. The dashboard currently displays state; it does not directly edit SQLite.
+**Change the dashboard:** Keep it local/offline, responsive, accessible, searchable, and safe against HTML/JS injection; do not introduce CDN dependencies or third-party analytics without explicit approval. The live dashboard can record application status and outcomes in local SQLite. The offline snapshot remains read-only except for the browser shortlist.
 
 **Change Windows scheduling:** Make task installation/removal safe and idempotent. Never enable or alter scheduled jobs without the user's request. A sleeping/off computer does not perform scans; explain this limitation rather than implying 24/7 cloud monitoring.
 
@@ -105,7 +111,7 @@ For each requested feature or fix:
 
 1. Read the relevant code and tests; identify current behavior before proposing a rewrite.
 2. State the smallest practical change and any trade-offs; do not add unrelated features.
-3. Implement the change within the existing standard-library architecture.
+3. Implement narrow changes within the existing architecture. Keep optional integrations isolated.
 4. Add or modify targeted offline tests, including failure paths and preserved invariants.
 5. Run `py -3 -m unittest discover -s tests -v` (or `python -m unittest discover -s tests -v` where `py` is unavailable). Report actual results; do not claim live validation from mocked tests.
 6. If user-facing behavior changes, update `README.md`, configuration examples, and relevant Windows scripts.

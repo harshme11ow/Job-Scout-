@@ -1,0 +1,25 @@
+{
+  "enabled": false,
+  "minimum_score": 55,
+  "monthly_budget_usd": 5,
+  "maximum_description_chars": 6000,
+  "maximum_output_tokens": 1000,
+  "timeout_seconds": 20,
+  "max_scan_seconds": 45,
+  "max_attempts": 2,
+  "max_retry_wait_seconds": 20,
+  "primary": {
+    "model": "gpt-5.4-nano",
+    "daily_limit": 50,
+    "input_usd_per_million": 0.2,
+    "output_usd_per_million": 1.25
+  },
+  "advanced": {
+    "enabled": false,
+    "model": "gpt-5.4-mini",
+    "daily_limit": 5,
+    "input_usd_per_million": 0.75,
+    "output_usd_per_million": 4.5,
+    "minimum_deterministic_score": 70
+  }
+}

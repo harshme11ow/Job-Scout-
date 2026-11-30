@@ -1,5 +1,17 @@
 from dataclasses import dataclass
 from datetime import datetime
+from urllib.parse import urlsplit
+
+
+def valid_posting_url(value):
+    if not isinstance(value, str) or '\\' in value or any(char.isspace() or ord(char) < 32 for char in value):
+        return False
+    try:
+        url = urlsplit(value)
+        return (url.scheme == "https" and bool(url.hostname) and url.username is None
+                and url.password is None and (url.port is None or 0 < url.port <= 65535))
+    except ValueError:
+        return False
 
 
 def posting_date_label(provider, value):

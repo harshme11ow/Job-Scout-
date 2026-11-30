@@ -7,18 +7,23 @@ import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from .feeds import fetch_board
-from .models import Job, posting_date_label
-from .notify import notify as dispatch_notifications, email_digest, desktop_digest
+from .analysis import analyze, dashboard_analysis, usage_summary
+from .models import Job, posting_date_label, valid_posting_url
+from .notify import daily_digest, notify as dispatch_notifications, email_digest, desktop_digest, pushover_digest
 from .report import render
 from .scoring import eligible, score
+from .scheduling import latest_scan, pipeline_lock, schedule_policy, scheduled_scan_at, utc_now
 from .store import STATUSES, connect, get, list_jobs, save_board, update_note, update_status
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / 'config'
 DATA = ROOT / 'data'
 DEFAULT_PROFILE = CONFIG / 'profile.json'
+DEFAULT_AI = CONFIG / 'ai.json'
+DEFAULT_SCHEDULE = CONFIG / 'schedule.json'
 
 
 def read_json(path):
@@ -30,19 +35,94 @@ def database(args):
     return connect(args.db)
 
 
-def do_scan(args, progress=None):
+def load_profile(args):
     profile = read_json(args.profile)
-    if args.profile != DEFAULT_PROFILE:
-        profile = {**read_json(DEFAULT_PROFILE), **profile}
-    settings = read_json(args.notifications)
+    return profile if args.profile == DEFAULT_PROFILE else {**read_json(DEFAULT_PROFILE), **profile}
+
+
+def ai_settings(args):
+    try:
+        settings = read_json(args.ai_config)
+        if not isinstance(settings, dict):
+            raise ValueError('AI configuration must be an object')
+        return settings
+    except (OSError, ValueError):
+        print('AI settings unreadable. Continuing with deterministic results.')
+        return {"enabled": False}
+
+
+def report_zone(args):
+    try:
+        return schedule_policy(read_json(args.schedule))[2]
+    except (ValueError, OSError, AttributeError):
+        return timezone.utc
+
+
+def report_data(db, rows, args):
+    profile, ai, zone = load_profile(args), ai_settings(args), report_zone(args)
+    last = latest_scan(db)
+    today = utc_now().astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
+    new_today = db.execute("""SELECT COUNT(*) FROM jobs WHERE is_demo=0
+        AND julianday(seen_at)>=julianday(?)""", (today.isoformat(),)).fetchone()[0]
+    sources = sum(source.get('enabled', True) for source in read_json(args.sources))
+    relevant = db.execute("SELECT COUNT(*) FROM jobs WHERE is_demo=0 AND active=1 AND matches_profile=1").fetchone()[0]
+    deliveries = db.execute("""SELECT mode, channel, status, COUNT(*) AS count
+        FROM notification_attempts GROUP BY mode,channel,status ORDER BY mode,channel,status""").fetchall()
+    tick = db.execute('SELECT * FROM schedule_state WHERE id=1').fetchone()
+    return {
+        "scheduled_scan": tick["next_scan_at"] if tick else None,
+        "assessments": dashboard_analysis(db, rows, profile, ai, zone),
+        "usage": usage_summary(db, zone, ai),
+        "last_scan": dict(last) if last else None, "today": new_today, "sources": sources,
+        "relevant": relevant, "deliveries": [dict(row) for row in deliveries],
+    }
+
+
+def do_scan(args, progress=None):
+    if args.demo:
+        return _scan(args, {})
+    with pipeline_lock(args.db) as acquired:
+        if not acquired:
+            print('A scan or delivery is already running for this database.')
+            if progress is not None:
+                progress['skipped'] = True
+            return 0
+        return scan_with_history(args, progress)
+
+
+def scan_with_history(args, progress=None):
+    progress = {} if progress is None else progress
+    progress.update(boards=0, failed=[], added=0, changed=0, ai_state='not_run')
+    started = utc_now()
+    result = 2
+    try:
+        result = _scan(args, progress)
+        return result
+    finally:
+        with closing(database(args)) as db, db:
+            db.execute("""INSERT INTO scan_runs(started_at,finished_at,success,boards,failed,added,changed,ai_state)
+                VALUES (?,?,?,?,?,?,?,?)""", (started.isoformat(), utc_now().isoformat(), result == 0,
+                progress['boards'], json.dumps(progress['failed']), progress['added'], progress['changed'],
+                progress['ai_state']))
+        if args.report:
+            write_scan_report(args)
+
+
+def write_scan_report(args):
+    with closing(database(args)) as db:
+        rows = list_jobs(db, min_score=0, limit=100000)
+        outfile = render(rows, args.output, telemetry=report_data(db, rows, args))
+        print(f'Dashboard updated: {outfile}')
+
+
+def _scan(args, progress):
+    profile = load_profile(args)
     if args.demo:
         batches = [({'provider': 'demo', 'slug': 'example', 'company': 'DEMO ONLY'},
                     [Job(**item) for item in read_json(ROOT / 'examples' / 'demo_jobs.json')])]
     else:
         sources = [s for s in read_json(args.sources) if s.get('enabled', True)]
-        if progress is not None:
-            progress['boards'] = len(sources)
-            progress['failed'] = []
+        progress['boards'] = len(sources)
         if not sources:
             print('No enabled boards found. Edit config/sources.json.')
             return 2
@@ -58,13 +138,21 @@ def do_scan(args, progress=None):
                     print(f"  ✓ {source['company']}: {len(jobs)} postings")
                     batches.append((source, jobs))
                 except Exception as error:
-                    if progress is not None:
-                        progress['failed'].append(source['company'])
-                    print(f"  ! {source['company']}: {type(error).__name__}: {error}")
+                    progress['failed'].append(source['company'])
+                    code = getattr(error, 'code', None)
+                    detail = f"HTTP {code}" if type(code) is int else type(error).__name__
+                    print(f"  ! {source['company']}: {detail}. Check the board and connection.")
         if not batches:
             print('All feeds failed. Existing tracked jobs are preserved.')
             return 2
-    db = database(args)
+    with closing(database(args)) as db:
+        save_and_notify(args, db, profile, batches, progress)
+    if args.demo and args.report:
+        write_scan_report(args)
+    return 0
+
+
+def save_and_notify(args, db, profile, batches, progress):
     total = {'added': 0, 'changed': 0, 'existing': 0, 'filtered': 0, 'duplicates': 0}
     baselines = 0
     for source, jobs in batches:
@@ -75,18 +163,32 @@ def do_scan(args, progress=None):
             total[k] += count
     print('\nScan: ' + ' | '.join(f'{k} {v}' for k, v in total.items()))
     if baselines and not args.alert_on_first_scan and not args.demo:
-        print(f'Baseline established for {baselines} previously unchecked board(s). '
+        print(f'Baseline established for {baselines} board(s) without a V2 baseline. '
               'Old listings on these boards will not trigger alerts.')
+    progress.update(total)
     if args.demo:
         print('DEMO DATA ONLY — never included in notifications or normal dashboards.')
-    elif args.notify:
-        print('Notifications:')
-        dispatch_notifications(db, settings, ROOT)
-    if args.report:
-        rows = list_jobs(db, min_score=0, limit=100000)
-        outfile = render(rows, DATA / 'dashboard.html')
-        print(f'Dashboard updated: {outfile}')
-    return 0
+        return
+    ai = ai_settings(args)
+    zone = report_zone(args)
+    try:
+        assessment_run = analyze(db, profile, ai, zone)
+    except Exception as error:
+        assessment_run = {"status": "analysis_error", "successful": 0}
+        print(f'AI unavailable ({type(error).__name__}). Deterministic results were saved.')
+    progress['ai_state'] = assessment_run['status']
+    if ai.get('enabled'):
+        print(f"AI: {assessment_run['status']}, {assessment_run['successful']} successful request(s)")
+    if args.notify:
+        settings = read_json(args.notifications)
+        rows = list_jobs(db, limit=100000)
+        assessments = dashboard_analysis(db, rows, profile, ai, zone)
+        print('Immediate notifications:')
+        dispatch_notifications(db, settings, ROOT, term=target_term(profile), assessments=assessments)
+
+
+def target_term(profile):
+    return f"{profile['target_season'].title()} {profile['target_year']}"
 
 
 def do_list(args):
@@ -115,7 +217,7 @@ def do_show(args):
     print('\n' + row['description'][:10000])
     if row['notes']:
         print('\nYour notes: ' + row['notes'])
-    if args.open:
+    if args.open and valid_posting_url(row['url']):
         webbrowser.open(row['url'])
     return 0
 
@@ -143,9 +245,9 @@ def do_note(args):
 def do_dashboard(args):
     if args.live:
         return do_live_dashboard(args)
-    rows = list_jobs(database(args), args.min_score, 100000, args.status,
-                     args.include_demo, args.include_closed)
-    page = render(rows, args.output)
+    with closing(database(args)) as db:
+        rows = list_jobs(db, args.min_score, 100000, args.status, args.include_demo, args.include_closed)
+        page = render(rows, args.output, telemetry=report_data(db, rows, args))
     print(f'Dashboard: {page}')
     if args.open:
         webbrowser.open(page.resolve().as_uri())
@@ -167,7 +269,8 @@ def do_live_dashboard(args):
         with closing(database(args)) as db:
             rows = list_jobs(db, args.min_score, 100000, args.status,
                              args.include_demo, args.include_closed)
-        return dashboard_html(rows, scan_revision=revision, saved_page=saved_page)
+            telemetry = report_data(db, rows, args)
+        return dashboard_html(rows, scan_revision=revision, saved_page=saved_page, telemetry=telemetry)
 
     with closing(database(args)) as db:
         last_refresh = db.execute("SELECT MAX(scanned_at) FROM boards WHERE provider <> 'demo'").fetchone()[0]
@@ -197,29 +300,112 @@ def do_test_notification(args):
     sample = [{'score': 90, 'company': 'TEST COMPANY (not real)',
                'title': 'Sample Electrical Engineering Intern', 'location': 'Atlanta, GA',
                'url': 'https://example.org/test-not-a-job'}]
-    if channel == 'desktop':
-        desktop_digest(sample)
-        print('Sent a test desktop balloon. Windows may suppress it based on notification settings.')
-    elif channel == 'email':
-        email_digest(sample, settings, is_test=True)
-        print('Sent a test email (subject and body both identify it as a test).')
-    else:
-        print('Supported test channels: desktop, email')
+    try:
+        if channel == 'desktop':
+            desktop_digest(sample)
+            print('Sent a test desktop balloon. Windows may suppress it based on notification settings.')
+        elif channel == 'email':
+            email_digest(sample, settings, is_test=True)
+            print('Sent a clearly marked test email.')
+        else:
+            if not settings.get('pushover', {}).get('enabled'):
+                print('Enable Pushover in config/notifications.json first.')
+                return 2
+            pushover_digest(sample, settings, is_test=True)
+            print('Sent a test Pushover message.')
+    except Exception as error:
+        print(f'Test notification failed ({type(error).__name__}). Check credentials and channel settings.')
         return 2
     return 0
 
 
+def _scan_options(args):
+    return argparse.Namespace(**{**vars(args), "demo": False, "alert_on_first_scan": False,
+                                 "notify": True, "report": True, "output": DATA / "dashboard.html"})
+
+
+def digest_for_time(args, db, clock, zone, preview=False):
+    now = utc_now()
+    local = now.astimezone(zone)
+    due = datetime.combine(local.date(), clock, tzinfo=zone)
+    if local < due and not preview:
+        return {}
+    settings = read_json(args.notifications)
+    profile = load_profile(args)
+    rows = list_jobs(db, limit=100000)
+    assessments = dashboard_analysis(db, rows, profile, ai_settings(args), zone)
+    result = daily_digest(db, settings, ROOT, now, due, target_term(profile), assessments, preview=preview)
+    if result or preview:
+        print(('Daily digest preview: ' if preview else 'Daily digest: ') + json.dumps(result))
+    return result
+
+
+def do_tick(args, interval_override=None):
+    interval, clock, zone = schedule_policy(read_json(args.schedule))
+    if interval_override:
+        interval = timedelta(minutes=interval_override)
+    with pipeline_lock(args.db) as acquired:
+        if not acquired:
+            return 0
+        with closing(database(args)) as db:
+            next_scan = scheduled_scan_at(db, interval)
+        result = 0
+        ran_scan = next_scan is None or utc_now() >= next_scan
+        options = _scan_options(args)
+        if ran_scan:
+            result = scan_with_history(argparse.Namespace(**{**vars(options), "report": False}))
+        with closing(database(args)) as db:
+            next_due = scheduled_scan_at(db, interval) or utc_now()
+            with db:
+                db.execute("""INSERT INTO schedule_state(id,ticked_at,next_scan_at) VALUES (1,?,?)
+                    ON CONFLICT(id) DO UPDATE SET ticked_at=excluded.ticked_at,next_scan_at=excluded.next_scan_at""",
+                    (utc_now().isoformat(), next_due.isoformat()))
+            deliveries = digest_for_time(args, db, clock, zone)
+        if deliveries or ran_scan:
+            write_scan_report(options)
+        return result
+
+
+def do_digest(args):
+    _, clock, zone = schedule_policy(read_json(args.schedule))
+    with pipeline_lock(args.db) as acquired:
+        if not acquired:
+            print('A scan or delivery is already running for this database.')
+            return 0
+        with closing(database(args)) as db:
+            status = digest_for_time(args, db, clock, zone, preview=args.preview)
+    return 2 if any(count < 0 for count in status.values()) else 0
+
+
+def do_ai_usage(args):
+    with closing(database(args)) as db:
+        print(json.dumps(usage_summary(db, report_zone(args), ai_settings(args)), indent=2))
+    print('Costs are local estimates in millionths of a U.S. dollar, including ambiguous requests.')
+    return 0
+
+
+def do_backfill(args):
+    settings = ai_settings(args)
+    if not settings.get('enabled'):
+        print('AI is disabled. Enable it in config/ai.json for a paid backfill.')
+        return 0
+    with pipeline_lock(args.db) as acquired:
+        if not acquired:
+            print('A scan or delivery is already running for this database.')
+            return 0
+        with closing(database(args)) as db:
+            print(json.dumps(analyze(db, load_profile(args), settings, report_zone(args), backfill=args.backfill)))
+    return 0
+
+
 def do_watch(args):
-    print(f'Watching every {args.every_minutes} minutes. Leave this terminal running; Ctrl+C stops.')
+    interval, _, _ = schedule_policy(read_json(args.schedule))
+    minutes = args.every_minutes or int(interval.total_seconds() // 60)
+    print(f'Watching every {minutes} minutes. Leave this terminal running; Ctrl+C stops.')
     try:
         while True:
-            scan_args = argparse.Namespace(**vars(args))
-            scan_args.demo = False
-            scan_args.alert_on_first_scan = False
-            scan_args.notify = True
-            scan_args.report = True
-            do_scan(scan_args)
-            time.sleep(args.every_minutes * 60)
+            do_tick(args, interval_override=minutes)
+            time.sleep(30)
     except KeyboardInterrupt:
         print('\nWatcher stopped.')
         return 0
@@ -239,6 +425,8 @@ def main(argv=None):
     parser.add_argument('--profile', type=Path, default=DEFAULT_PROFILE)
     parser.add_argument('--sources', type=Path, default=CONFIG / 'sources.json')
     parser.add_argument('--notifications', type=Path, default=CONFIG / 'notifications.json')
+    parser.add_argument('--ai-config', type=Path, default=DEFAULT_AI)
+    parser.add_argument('--schedule', type=Path, default=DEFAULT_SCHEDULE)
     sub = parser.add_subparsers(dest='command', required=True)
 
     p = sub.add_parser('scan', help='Scan configured employer boards')
@@ -246,6 +434,7 @@ def main(argv=None):
     p.add_argument('--report', action='store_true', help='Refresh local dashboard')
     p.add_argument('--alert-on-first-scan', action='store_true', help='Notify about baseline jobs too')
     p.add_argument('--demo', action='store_true', help='Offline fabricated job examples only')
+    p.add_argument('--output', type=Path, default=DATA / 'dashboard.html', help='Report path with --report')
     p.set_defaults(fn=do_scan)
 
     p = sub.add_parser('list', help='List tracked jobs')
@@ -274,7 +463,7 @@ def main(argv=None):
     p.add_argument('--open', action='store_true')
     p.add_argument('--live', action='store_true', help='Run a local dashboard with scan controls')
     p.add_argument('--port', type=int, default=8765, help='Loopback port for the live dashboard')
-    p.add_argument('--every-minutes', type=int, default=60, help='Live dashboard auto-scan interval')
+    p.add_argument('--every-minutes', type=int, help='Override live dashboard auto-scan interval')
     p.set_defaults(fn=do_dashboard)
 
     p = sub.add_parser('export', help='Export tracked jobs to CSV')
@@ -283,18 +472,31 @@ def main(argv=None):
     p.set_defaults(fn=do_export)
 
     p = sub.add_parser('test-notification', help='Send a clearly marked test notification')
-    p.add_argument('channel', choices=['desktop', 'email'])
+    p.add_argument('channel', choices=['desktop', 'email', 'pushover'])
     p.set_defaults(fn=do_test_notification)
 
     p = sub.add_parser('watch', help='Scan repeatedly while terminal is open')
-    p.add_argument('--every-minutes', type=int, default=360)
+    p.add_argument('--every-minutes', type=int, help='Override the configured scan interval')
     p.set_defaults(fn=do_watch)
+
+    p = sub.add_parser('tick', help='Run the due scan and daily digest once')
+    p.set_defaults(fn=do_tick)
+    p = sub.add_parser('digest', help='Send the due daily digest or preview candidates')
+    p.add_argument('--preview', action='store_true')
+    p.set_defaults(fn=do_digest)
+    p = sub.add_parser('ai-usage', help='Show estimated AI usage and remaining budget')
+    p.set_defaults(fn=do_ai_usage)
+    p = sub.add_parser('analyze', help='Opt in to a bounded assessment backfill')
+    p.add_argument('--backfill', required=True, type=int, choices=range(1, 101), metavar='1-100')
+    p.set_defaults(fn=do_backfill)
 
     args = parser.parse_args(argv)
     try:
-        if args.command == 'watch' and args.every_minutes < 15:
+        if args.command == 'watch' and args.every_minutes is not None and args.every_minutes < 15:
             raise ValueError('Watch interval must be at least 15 minutes')
         if args.command == 'dashboard' and args.live:
+            if args.every_minutes is None:
+                args.every_minutes = int(read_json(args.schedule).get('scan_interval_minutes', 60))
             if args.every_minutes < 15:
                 raise ValueError('Auto-scan interval must be at least 15 minutes')
             if not 1 <= args.port <= 65535:

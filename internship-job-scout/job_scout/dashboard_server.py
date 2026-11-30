@@ -6,6 +6,7 @@ import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Condition, Thread
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
 
 from .report import applications_html
@@ -59,6 +60,7 @@ class ScanController:
                 "last_refresh": self.last_refresh,
                 "last_result": self.last_result,
                 "revision": self.revision,
+                "next_scan_at": (datetime.now(timezone.utc) + timedelta(seconds=max(0, self.next_scan - time.monotonic()))).isoformat() if self.next_scan is not None else None,
             }
 
     def _work(self):
@@ -77,7 +79,7 @@ class ScanController:
 
             progress = {"boards": 0, "failed": []}
             try:
-                success = self.run_scan(progress) == 0
+                success = self.run_scan(progress) == 0 and not progress.get("skipped")
             except Exception as error:
                 print(f"Scan failed: {type(error).__name__}: {error}", flush=True)
                 success = False
@@ -90,6 +92,7 @@ class ScanController:
                     "finished_at": finished_at,
                     "boards": progress["boards"],
                     "failed": sorted(progress["failed"]),
+                    "skipped": progress.get("skipped", False),
                 }
                 self.revision += 1
                 self.running = False

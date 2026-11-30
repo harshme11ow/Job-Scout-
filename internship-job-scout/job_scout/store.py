@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+from .v2_schema import SCHEMA
 
 APPLICATION_STATUSES = ('applied', 'ghosted', 'rejected', 'interview', 'offer')
 STATUSES = ('new', 'saved', *APPLICATION_STATUSES, 'archived')
@@ -11,7 +12,7 @@ APPLICATION_PLACEHOLDERS = ','.join('?' for _ in APPLICATION_STATUSES)
 
 
 def now_utc():
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return datetime.now(timezone.utc).isoformat()
 
 
 def connect(path):
@@ -57,6 +58,7 @@ def connect(path):
                 # Older versions stored the Greenhouse edit timestamp here.
                 db.execute("UPDATE jobs SET published='' WHERE provider='greenhouse'")
                 db.execute('PRAGMA user_version = 1')
+    db.executescript(SCHEMA)
     return db
 
 
@@ -78,7 +80,10 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
     already_scanned = db.execute(
         'SELECT 1 FROM boards WHERE provider=? AND slug=?', (provider, slug)
     ).fetchone() is not None
-    new_alerts_allowed = (already_scanned or baseline_alerts) and not is_demo
+    has_v2_baseline = db.execute(
+        'SELECT 1 FROM v2_boards WHERE provider=? AND slug=?', (provider, slug)
+    ).fetchone() is not None
+    new_alerts_allowed = ((already_scanned and has_v2_baseline) or baseline_alerts) and not is_demo
     stamp = now_utc()
     counts = {'added': 0, 'changed': 0, 'existing': 0, 'duplicates': 0, 'filtered': 0}
     with db:
@@ -101,6 +106,10 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
             original = db.execute('SELECT title,location,description,url FROM jobs WHERE key=?',
                                   (job.key,)).fetchone()
             rank = score(job, profile)
+            material = original and any(
+                " ".join(original[field].split()) != " ".join(getattr(job, field).split())
+                for field in ('title', 'location', 'description')
+            )
             if original:
                 changed = any(original[field] != getattr(job, field)
                               for field in ('title', 'location', 'description', 'url'))
@@ -122,11 +131,14 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
                      json.dumps(rank.reasons), json.dumps(rank.flags),
                      int(new_alerts_allowed), int(is_demo)))
                 counts['added'] += 1
+            if new_alerts_allowed and (material or not original):
+                db.execute('INSERT OR IGNORE INTO analysis_queue(job_key) VALUES (?)', (job.key,))
         db.execute('''INSERT INTO boards (provider,slug,company,scanned_at) VALUES (?,?,?,?)
                       ON CONFLICT(provider,slug) DO UPDATE SET
                       company=excluded.company,scanned_at=excluded.scanned_at''',
                    (provider, slug, company, stamp))
-    return counts, not already_scanned
+        db.execute('INSERT OR IGNORE INTO v2_boards(provider,slug) VALUES (?,?)', (provider, slug))
+    return counts, not (already_scanned and has_v2_baseline)
 
 
 def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, include_inactive=False):
@@ -201,8 +213,10 @@ def pending_for_channel(db, channel, minimum, limit=200):
         LEFT JOIN deliveries d ON j.key=d.job_key AND d.channel=?
         WHERE d.job_key IS NULL AND j.active=1 AND j.matches_profile=1 AND j.is_demo=0 AND j.notifiable=1
           AND j.score>=? AND j.status NOT IN ('archived','rejected')
+          AND NOT EXISTS (SELECT 1 FROM notification_attempts n
+              WHERE n.mode='immediate' AND n.channel=? AND n.item=j.key AND n.status<>'retryable')
         ORDER BY j.score DESC,julianday(j.published) DESC,j.seen_at DESC,j.key LIMIT ?''',
-        (channel, minimum, limit)).fetchall()
+        (channel, minimum, channel, limit)).fetchall()
 
 
 def mark_delivered(db, channel, rows):

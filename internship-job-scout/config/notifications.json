@@ -1,5 +1,8 @@
 {
   "min_score": 55,
+  "immediate_min_score": 75,
+  "daily_digest": {"enabled": true},
+  "pushover": {"enabled": false},
   "log": {"enabled": true},
   "desktop": {"enabled": true},
   "email": {

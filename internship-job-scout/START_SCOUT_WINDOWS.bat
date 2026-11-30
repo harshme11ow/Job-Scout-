@@ -1,5 +1,9 @@
 @echo off
 cd /d "%~dp0"
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -m job_scout dashboard --live --open
+    goto done
+)
 where py >nul 2>&1
 if not errorlevel 1 (
     py -3 -m job_scout dashboard --live --open

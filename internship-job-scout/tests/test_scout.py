@@ -22,7 +22,8 @@ PROFILE = {
     'target_year': 2027, 'target_season': 'summer', 'class_year': 'junior',
     'degree': 'Electrical and Electronics Engineering',
     'related_degrees': ['Electrical Engineering', 'Computer Engineering', 'Mechatronics'],
-    'skills': {'pcb': 5}, 'interests': {'avionics': 4}
+    'skills': {'pcb': 5}, 'interests': {'avionics': 4},
+    'allow_uncertain_term': False, 'allow_uncertain_degree': False
 }
 SOURCE = {'provider': 'lever', 'slug': 'test-company', 'company': 'Test Company'}
 DEGREE_REQUIREMENT = "Currently pursuing a bachelor's degree in Electrical Engineering."

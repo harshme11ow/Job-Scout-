@@ -6,6 +6,10 @@
   "degree": "Electrical and Electronics Engineering",
   "related_degrees": ["Electrical Engineering", "Electronics Engineering", "Computer Engineering", "Mechatronics", "Controls Engineering", "Control Systems Engineering", "Embedded Systems Engineering", "Robotics Engineering", "Engineering Physics", "Systems Engineering"],
   "class_year": "junior",
+  "allow_uncertain_term": true,
+  "allow_uncertain_degree": true,
+  "allow_relevant_description": true,
+  "experience": ["CubeSat hardware and battery management systems", "Formula SAE EV electrical hardware and PCB design"],
   "preferred_states": ["NY", "CA"],
   "preferred_metros": {
     "GA": ["Atlanta", "Greater Atlanta", "Atlanta metropolitan area", "Atlanta metro", "Alpharetta", "Buford", "Chamblee", "Conyers", "Decatur", "Duluth", "Dunwoody", "Johns Creek", "Kennesaw", "Lawrenceville", "Marietta", "Norcross", "Peachtree Corners", "Peachtree City", "Roswell", "Sandy Springs", "Smyrna", "Suwanee"]
@@ -20,6 +24,11 @@
     "circuit design": 5,
     "embedded": 5,
     "microcontroller": 4,
+    "esp32": 4,
+    "stm32": 4,
+    "raspberry pi": 3,
+    "battery management": 5,
+    "power electronics": 4,
     "satellite": 5,
     "avionics": 5,
     "electronics": 4,

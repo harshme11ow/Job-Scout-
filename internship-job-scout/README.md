@@ -1,8 +1,8 @@
-# Internship Job Scout — Finder · Tracker · Notifier
+# Internship Job Scout V2
 
 **A focused, local-first internship job monitor for Windows + VS Code.**
 
-It discovers public employer job listings, filters for electrical engineering and related Summer 2027 internships, ranks matches using editable keywords, tracks which postings are new or gone, and **alerts you when new matching jobs appear**. Everything runs locally. No AI key, subscription, third-party Python dependency, resume upload, job application autofill, or application submission.
+It discovers public employer job listings, filters for electrical engineering and related Summer 2027 internships, ranks matches using editable keywords, tracks which postings are new or gone, and **alerts you when new matching jobs appear**. SQLite and the dashboard run locally. The deterministic workflow works without an AI key. Optional OpenAI analysis and Pushover use their respective APIs when enabled.
 
 **What it actually searches:** public read-only job feeds on the **14 configured employer boards** in `config/sources.json`. Supported providers: **Greenhouse, Lever, Ashby**. This is an **employer watchlist, not the whole job market**. Large employers on Workday, SmartRecruiters, LinkedIn, Indeed, and custom career portals are *not* searched by this release. Add and enable more supported employer boards as needed. Some sample boards can migrate or return errors; failures are reported, and saved job data is retained.
 
@@ -10,20 +10,30 @@ It discovers public employer job listings, filters for electrical engineering an
 
 1. Extract the ZIP somewhere permanent, such as `Documents\Internship-Job-Scout`. **Do not run it from inside the ZIP.**
 2. In VS Code use **File → Open Folder** and select `internship-job-scout`.
-3. Install Python **3.11+** if necessary. Test it in the integrated terminal: `py -3 --version`.
-4. In VS Code's Terminal, run:
+3. Install Python **3.11+** and run these commands in the project directory.
 
 ```powershell
-py -3 -m job_scout dashboard --live --open
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m job_scout dashboard --live --open
+```
+
+If this workspace uses the bundled Python and `py` is unavailable, create the environment with the existing `uv` command.
+
+```powershell
+$scoutPython = (Get-ChildItem ..\.scout-python -Recurse -Filter python.exe | Where-Object { $_.Directory.Name -like 'cpython-*' } | Select-Object -First 1).FullName
+uv venv --python $scoutPython .venv
+uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
+.\.venv\Scripts\python.exe -m job_scout dashboard --live --open
 ```
 
 **Alternative:** double-click `START_SCOUT_WINDOWS.bat` to open the live dashboard. Keep its terminal open while using it.
 
 Click **Scan now** to fetch the latest employer listings. Turn on **Auto-scan** to scan immediately and every 60 minutes while the program is running. Turning it off prevents future automatic scans and lets any current scan finish. The dashboard shows its latest data refresh time and names any employer boards that failed. Use `dashboard --live --open --every-minutes 30` for a different interval of at least 15 minutes.
 
-Auto-scan starts off each time you launch the dashboard. These scans check the feeds and refresh results in the browser. Alerts still run through `scan --notify --report`, the watch command, or the separate daily task if installed.
+Auto-scan starts off each time you launch the dashboard. These scans check the feeds and refresh results in the browser. Alerts run through `scan --notify --report`, `watch`, or the scheduler task. The task and application use the same database lock.
 
-The first successful scan of each board is treated as a **baseline**: it records jobs *without* sending alerts for all old openings. On subsequent scans, newly discovered jobs scoring at least 55/100 (configurable) trigger notifications. If you *want* initial job alerts, instead run the first scan with:
+The first successful V2 scan establishes a **per-board baseline** for both existing and new boards. This keeps older openings from triggering a backlog of alerts or AI requests. Later discoveries scoring 75/100 or higher trigger immediate notifications by default. The daily digest uses 55/100. If you *want* initial job alerts, instead run the first scan with:
 
 ```powershell
 py -3 -m job_scout scan --notify --report --alert-on-first-scan
@@ -39,11 +49,12 @@ Configured in `config/notifications.json`:
 | --- | --- | --- |
 | `log` | **On** | Appends new matches with employer URLs to `data/alerts.log` |
 | `desktop` | **On** | Shows one Windows notification balloon summarizing new matches (subject to Windows notification settings and interactive session) |
-| `email` | Off | Sends an optional SMTP digest to your email address |
+| `email` | Off | Sends optional SMTP notifications and digests |
+| `pushover` | Off | Sends high-priority matches and a daily digest to your configured devices |
 
-Notification threshold defaults to `"min_score": 55`. Lower it to 40 to catch more roles; raise to 70 to reduce noise. Scores are keyword relevance estimates, **not predictions of selection or eligibility**.
+Set `immediate_min_score` for immediate alerts and `daily_digest.min_score` for the daily digest. The digest falls back to `min_score` when its own threshold is absent. It sorts by deterministic score, includes direct posting links, and labels jobs already sent immediately. Scores are relevance estimates.
 
-When a channel reports delivery, it records that event in local SQLite and does not send the same job to that channel again. Failed channels are retried next scan. First-time boards are baseline-only by default, even if added after you start using Job Scout. Demo jobs never generate notifications.
+Immediate and digest deliveries are tracked independently for each channel. Definitive failures are retried. An interrupted or ambiguous send is held to reduce duplicate messages. Desktop shows the top result and opens its official link if you click the balloon. Log and email carry the full digest. Pushover includes the highest-ranked links that fit its size limit. Demo data produces zero messages.
 
 ### Set up email notifications (optional)
 
@@ -67,23 +78,31 @@ py -3 -m job_scout test-notification desktop
 
 A desktop balloon may not appear if Do Not Disturb / notification settings suppress it, or if the scheduled task is not running in a logged-in interactive session. The local alert log remains a reliable record of detections; email is the better option for unattended notifications while the computer is running.
 
-## Schedule automatic daily checks
+### Set up Pushover (optional)
 
-Run this from **PowerShell inside the extracted folder**:
+Create a Pushover application and enable `pushover.enabled` in `config/notifications.json`. In Windows, open **Edit environment variables for your account** and add `PUSHOVER_USER_KEY` and `PUSHOVER_APP_TOKEN` as user variables. Reopen your shell. For scheduled runs, sign out and back in so new processes get the updated environment. Send a clearly marked test when ready.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\INSTALL_DAILY_CHECK.ps1
+.\.venv\Scripts\python.exe -m job_scout test-notification pushover
 ```
 
-This registers **Internship Job Scout Daily** in Windows Task Scheduler for **9:00 AM local PC time**, runs a scan, alerts on new matches, and refreshes `data/dashboard.html`. Windows may require permission to register a task. Verify it in **Task Scheduler** and use **Run** there to test it. A powered-off/sleeping PC cannot check new jobs; the script requests a catch-up start when the computer becomes available, subject to Windows Task Scheduler behavior.
+### Schedule hourly scans and the daily digest
 
-To uninstall the daily check without deleting job history:
+`config/schedule.json` defaults to scans every 60 minutes and one digest at 9:00 a.m. in America/New_York. The host's time zone can differ. The task checks once a minute and runs only work that is due. Run manually whenever you want to install or update the schedule.
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\INSTALL_DAILY_CHECK.ps1 -PythonPath .\.venv\Scripts\python.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File .\UNINSTALL_DAILY_CHECK.ps1
 ```
 
-If task registration isn't supported on your setup, use **Task Scheduler → Create Basic Task** manually: daily at 9 AM, program = full path to `py.exe`, arguments = `-3 -m job_scout scan --notify --report`, **Start in** = your extracted `internship-job-scout` folder. For more frequent checking while logged in, run `py -3 -m job_scout watch --every-minutes 360` in VS Code and leave the terminal open (Ctrl+C stops).
+The installer reuses **Internship Job Scout Daily** so a V1 scan task is replaced. The uninstaller removes that task and keeps the database. Keep the PC awake and your configured Windows account signed in for on-time operation. A delayed check can send the digest later the same day. Each channel resumes from its last successful digest cutoff. The first digest considers at most the previous day of discoveries. Use either Windows scheduling or a foreground watcher as your normal dispatcher.
+
+```powershell
+.\.venv\Scripts\python.exe -m job_scout watch
+.\.venv\Scripts\python.exe -m job_scout digest --preview
+```
+
+`tick` is the platform-neutral scheduler entry point. On Raspberry Pi OS, use a systemd timer to call an absolute Python path with `-m job_scout tick` in the project directory. Use the same user to run the timer and the local app, keep SQLite on local disk, and supply opt-in credentials through a protected service environment file. The log, SMTP, and Pushover work independently of Windows desktop balloons. Desktop balloons require an interactive Windows session.
 
 ## Track and review postings
 
@@ -133,7 +152,7 @@ Edit `config/sources.json`; each item names an employer and its public career-bo
 
 If the employer career-board URL is `https://jobs.lever.co/COMPANY`, use provider `lever`, slug `COMPANY`. If it is `https://job-boards.greenhouse.io/COMPANY`, use `greenhouse`. If `https://jobs.ashbyhq.com/COMPANY`, use `ashby`. Check the **actual board URL**; a company can change applicant-tracking systems. A failed board just prints a warning and doesn't wipe saved jobs. You can also turn any board off using `"enabled": false`.
 
-`config/profile.json` sets the target term, class year, degree, related majors, location rules, and ranking keywords. The default search requires the posting to state **Summer 2027** and show that it accepts students pursuing a bachelor's degree in Electrical and Electronics Engineering or a configured related major. The scout excludes clearly incompatible class-year requirements. It flags unclear junior-year eligibility and stated graduation or return-to-school dates for review.
+`config/profile.json` sets the target term, class year, degree, related majors, location rules, and ranking keywords. The target remains **Summer 2027** for a junior pursuing a bachelor's in Electrical and Electronics Engineering or a related major. Missing term or degree details are flagged for review and reduce relevance. Set `allow_uncertain_term` or `allow_uncertain_degree` to false for strict matching. The scout excludes clearly incompatible class-year requirements. It flags unclear junior-year eligibility and stated graduation or return-to-school dates for review.
 
 The search requires a U.S. work location. New York, California, and metro Atlanta get the highest location boost. Texas, Massachusetts, and Washington are secondary engineering markets. Elsewhere, the scout accepts explicitly named exceptions, currently NASA Pathways and Kennedy Space Center in Florida, when the listing meets the internship, term, and degree criteria. NASA's federal Pathways postings are published through [USAJOBS](https://www.nasa.gov/careers/how-to-apply/), outside the current employer feeds.
 
@@ -142,7 +161,26 @@ API documentation:
 - [Lever Public Postings API](https://github.com/lever/postings-api)
 - [Ashby Public Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api)
 
-Job Scout makes public HTTPS requests only to these provider feed hosts. It does not scrape restricted pages, log in to job boards, evade CAPTCHAs, or contact employers.
+Job Scout uses public HTTPS GETs for those job feeds. Optional notification and analysis providers have separate endpoints. Board entries can set `retry_attempts`, `request_spacing_seconds`, and `max_retry_wait_seconds`. A failed or incomplete feed preserves its prior listings.
+
+## Optional AI assessments
+
+Deterministic filters and scoring run first. Successful board scans save listings and material changes in SQLite before any optional AI call. By default, new or changed listings scoring at least 55 are candidates for GPT-5.4 Nano. The optional GPT-5.4 Mini pass requires enabling `advanced.enabled` and is restricted to strong deterministic matches with low-confidence or uncertain Nano assessments. The dashboard shows the two scores separately. Deterministic scores govern filtering, ordering, and alerts.
+
+1. Install the optional SDK with `.\.venv\Scripts\python.exe -m pip install -r requirements-ai.txt` or the equivalent `uv pip install --python` command.
+2. Set `OPENAI_API_KEY` in your Windows user environment variables and reopen your shell. For scheduled runs, sign out and back in. Keep the key out of JSON and command arguments.
+3. Set `enabled` in `config/ai.json` to true. Set it back to false to stop local AI requests. Model names, prices, limits, and analysis sizing are editable in the same file.
+
+```powershell
+.\.venv\Scripts\python.exe -m job_scout ai-usage
+.\.venv\Scripts\python.exe -m job_scout analyze --backfill 10
+```
+
+Use backfill deliberately for older jobs. Its explicit limit is 1 to 100 candidates. Cost, daily, and per-run time limits still apply. The per-run time limit stops starting additional assessments while an in-flight request can finish. Cached results are keyed by job, normalized content, professional profile, prompt/schema version, model, and stage. Requests include a bounded cleaned listing and selected professional facts. The provider receives no saved notes or application status. The app disables tool use, requests strict structured JSON, and validates quoted evidence and matching skills.
+
+The default monthly estimate cap is **$5 USD**, with up to 50 Nano and 5 Mini attempts per day. An example assessment with 1,800 input and 400 output tokens costs about $0.00086 on Nano or $0.00315 on Mini at the configured rates. At those token counts, running both limits every day in a 30-day month would total about $1.76. Disabled AI makes no paid AI requests. The local ledger includes cost estimates for uncertain responses and reserves estimated maximum cost before each request. Check provider billing for authoritative charges and update prices when changing models. [Nano pricing](https://developers.openai.com/api/docs/models/gpt-5.4-nano) · [Mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
+If AI is missing credentials, hits quota, or returns invalid output, review the scan status and `ai-usage`. Listings and deterministic notifications continue. Rate-limit responses use bounded retries. Ambiguous network failures and interrupted reservations keep their estimated charge and suppress replay for the same assessment. Correct model or credential settings before rerunning. Rejected credentials or exhausted quota are retried after a one-hour cooldown. If a notification is uncertain, check the recipient or application log for receipt before manually testing again. On Windows, install `requirements.txt` if scheduling reports that time-zone data is unavailable.
 
 ## Test without internet
 
@@ -152,7 +190,13 @@ py -3 -m job_scout dashboard --include-demo --open
 py -3 -m unittest discover -s tests -v
 ```
 
-`--demo` loads fabricated examples, explicitly marked as such, and never alerts about them. Normal commands exclude demo records.
+For an isolated demo, pass `--db` before the command and use a temporary report path. `--demo` uses fabricated data and makes zero external calls. Normal commands exclude demo records.
+
+```powershell
+$scoutDemo = Join-Path $env:TEMP ('job-scout-demo-' + [guid]::NewGuid())
+.\.venv\Scripts\python.exe -m job_scout --db "$scoutDemo\jobs.sqlite3" scan --demo
+.\.venv\Scripts\python.exe -m job_scout --db "$scoutDemo\jobs.sqlite3" dashboard --include-demo --output "$scoutDemo\dashboard.html" --open
+```
 
 ## Files
 
@@ -161,12 +205,16 @@ internship-job-scout/
   config/
     sources.json             # employer board watchlist
     profile.json             # title/domain/location scoring preferences
-    notifications.json       # desktop/log/email channel switches
+    notifications.json       # immediate/digest delivery and channel switches
+    ai.json                  # opt-in model and budget settings
+    schedule.json            # scan/digest timing and IANA time zone
   job_scout/
     feeds.py                 # Greenhouse/Lever/Ashby read-only adapters
     scoring.py               # deterministic filtering and relevance
     store.py                 # SQLite tracking + notification deduplication
-    notify.py                # desktop, optional email, permanent alert log
+    notify.py                # log, desktop, SMTP, and Pushover deliveries
+    analysis.py              # optional structured assessments and usage ledger
+    scheduling.py            # scheduler policy and cross-process lock
     report.py                # local offline dashboard
     __main__.py              # CLI
   tests/
@@ -182,7 +230,7 @@ internship-job-scout/
 
 - Employer coverage is limited to configured boards, not all job sites. Some sample board slugs may become stale and need editing.
 - A scan reflects whatever the boards return at that time; an employer can close or change a position at any moment. An absent position is marked inactive only after a **successful feed refresh**, not after a failed request.
-- Newly added boards don't send a backlog of first-run alerts unless you opt into `--alert-on-first-scan`.
+- A board's first V2 scan establishes a fresh baseline. Listings recorded previously or on that baseline stay available in SQLite, and bounded analysis backfill is available on request.
 - It tracks **new job IDs** and stores changes to existing postings, but currently does not send alerts for text edits or reopened requisitions.
 - Notification balloons aren't guaranteed to appear due to Windows notification settings; an email SMTP account requires setup.
 - The app runs only on your machine; if you want truly 24/7 monitoring when the PC is off, it would need a separately hosted version.

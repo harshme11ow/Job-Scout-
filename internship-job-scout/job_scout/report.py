@@ -3,7 +3,7 @@ import html
 import json
 from datetime import datetime
 from pathlib import Path
-from .models import posting_date_label
+from .models import posting_date_label, valid_posting_url
 from .store import APPLICATION_STATUSES
 
 
@@ -11,7 +11,7 @@ def h(value):
     return html.escape(str(value), quote=True)
 
 
-def _job_cards(rows, live, initially_hidden=False):
+def _job_cards(rows, live, initially_hidden=False, assessments=None):
     cards = []
     hidden = ' hidden' if initially_hidden else ''
     for row in rows:
@@ -22,6 +22,8 @@ def _job_cards(rows, live, initially_hidden=False):
         notices = "".join(f'<div class="flag">⚠ {h(flag)}</div>' for flag in flags)
         desc = (row["description"] or "").strip().replace("\n", " ")[:380]
         date = posting_date_label(row["provider"], row["published"])
+        analysis = _assessment_html((assessments or {}).get(row["key"]))
+        link = _posting_link(row["url"])
         save_button = '' if row["is_demo"] else '<button class="save" type="button" hidden>Save internship</button>'
         application_button = ''
         if live and not row["is_demo"]:
@@ -30,15 +32,74 @@ def _job_cards(rows, live, initially_hidden=False):
             application_button = f'<button class="save application-toggle" type="button" data-applied="{str(applied).lower()}">{text}</button>'
         cards.append(f'''<article class="job" data-key="{h(row['key'])}" data-score="{row['score']}" data-posted="{h(row['published'])}"{hidden}>
           <div class="job-head"><div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
-          <div class="score">{row['score']}<span>/100</span></div></div>
+          <div class="score" aria-label="Deterministic score">{row['score']}<span>/100</span></div></div>
           <div class="meta">📍 <span class="location">{h(row['location'])}</span> &nbsp; · &nbsp; {h(row['provider'].title())} &nbsp; · &nbsp;
            <span class="status">{h(badge_text)}</span></div>
           <div class="meta posted">{h(date)}</div>
           <p>{h(desc)}{'…' if len(row['description'])>380 else ''}</p>
           <details><summary>Why it matched + items to verify</summary><ul>{why}</ul>{notices}</details>
-          <footer><div class="job-actions"><a href="{h(row['url'])}" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>{save_button}{application_button}</div>
+          {analysis}
+          <footer><div class="job-actions">{link}{save_button}{application_button}</div>
           <code>{h(row['key'])}</code></footer></article>''')
     return ''.join(cards)
+
+
+def _posting_link(url):
+    if not valid_posting_url(url):
+        return '<span class="meta">Posting link unavailable</span>'
+    return f'<a href="{h(url)}" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>'
+
+
+def _assessment_html(state):
+    if not state:
+        return ''
+    result = state.get("assessment")
+    if not result:
+        label = state.get("status", "unavailable").replace("_", " ")
+        return f'<div class="meta">AI assessment · {h(label)}</div>'
+    lists = []
+    for field, label in (("matching_skills", "Matching skills"), ("uncertain_qualifications", "Eligibility concerns"),
+                         ("requirements", "Requirements"), ("excerpts", "Posting excerpts")):
+        if result[field]:
+            items = "".join(f"<li>{h(item)}</li>" for item in result[field])
+            lists.append(f"<strong>{label}</strong><ul>{items}</ul>")
+    eligibility = result["eligibility"].replace("_", " ")
+    return f'''<details><summary>AI relevance {result['relevance_score']}/100 · {h(state['model'])}</summary>
+    <p>{h(result['summary'])}</p><p>Confidence {h(result['confidence'])} · {h(eligibility)}
+    · Priority {h(result['priority'])}</p><p>{h(result['recommendation_reason'])}</p>{''.join(lists)}</details>'''
+
+
+def _telemetry_html(data):
+    if not data:
+        return ''
+    last = data["last_scan"]
+    scan = "No completed scan recorded."
+    if last:
+        failed = json.loads(last["failed"])
+        successes = last["boards"] - len(failed) if last["success"] else 0
+        scan = f"Last completed scan {h(last['finished_at'])}. {successes} of {last['boards']} feeds refreshed."
+        if failed:
+            scan += f" Failed feeds: {h(', '.join(failed))}."
+        scan += f" AI status: {h(last['ai_state'].replace('_', ' '))}."
+    scheduled = data.get("scheduled_scan")
+    next_due = f"<p>Next scan due according to the last scheduler check {h(scheduled)}.</p>" if scheduled else ""
+    usage = data["usage"]
+    daily, monthly = usage["daily"], usage["monthly"]
+    amount = monthly["cost_micros"] / 1_000_000
+    remaining = usage["remaining_micros"] / 1_000_000
+    delivery = "".join(
+        f"<li>{h(row['mode'].title())} · {h(row['channel'])} · {h(row['status'])} · {row['count']}</li>"
+        for row in data["deliveries"]
+    ) or "<li>No V2 delivery attempts recorded.</li>"
+    return f'''<section class="scan-controls telemetry" aria-label="Scan and usage history">
+    <p>{scan}</p><p>{data['today']} jobs discovered today · {data['relevant']} relevant internships ·
+    {data['sources']} enabled employer feeds</p>{next_due}
+    <details><summary>AI usage and notification deliveries</summary>
+    <p>AI {'enabled' if usage['enabled'] else 'disabled'} · Today {daily['input_tokens']:,} input / {daily['output_tokens']:,} output tokens
+    · This month {monthly['input_tokens']:,} input / {monthly['output_tokens']:,} output tokens</p>
+    <p>Estimated cost today ${daily['cost_micros'] / 1_000_000:.4f} · Monthly cost including reserved requests ${amount:.4f} · Budget remaining ${remaining:.4f}
+    · Cache hit rate {usage['cache_hit_rate']}% · {monthly['errors']} failed attempts · {monthly['retries']} retries</p>
+    <ul>{delivery}</ul></details></section>'''
 
 
 def _report_style():
@@ -62,6 +123,7 @@ def _report_style():
     footer a{background:#255c99;color:#fff;text-decoration:none;border-radius:8px;padding:9px 13px;font-size:.83rem;font-weight:700}footer a:hover{background:#3578bc}
     .save{cursor:pointer;border:1px solid var(--accent);border-radius:8px;padding:8px 12px;background:transparent;color:var(--accent);font:inherit;font-size:.83rem}.save:hover{background:#11243a}
     code{font-size:.68rem;color:#8e9db5;overflow-wrap:anywhere}.saved-filter{white-space:nowrap}.saved-history{margin-top:24px}
+    .telemetry{margin:12px 0}.telemetry details{margin-top:8px}
     .scan-controls{padding:14px 16px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
     .scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.scan-controls p{margin:8px 0 0;color:var(--muted);font-size:.9rem}
     .scan-actions button:disabled{cursor:default;opacity:.55}
@@ -91,9 +153,9 @@ def _navigation(current):
     return f'<nav class="page-nav" aria-label="Job Scout pages">{"".join(links)}</nav>'
 
 
-def dashboard_html(rows, scan_revision=None, saved_page=False):
+def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     live = scan_revision is not None or saved_page
-    cards = _job_cards(rows, live, initially_hidden=saved_page)
+    cards = _job_cards(rows, live, initially_hidden=saved_page, assessments=(telemetry or {}).get('assessments'))
     interviewed = sum(row["status"] == "interview" for row in rows)
     average = round(sum(row["score"] for row in rows)/len(rows)) if rows else 0
     script = '''
@@ -114,7 +176,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
             date: card.querySelector('.posted').textContent,
             score: Number(card.dataset.score),
             published: card.dataset.posted,
-            url: card.querySelector('footer a').href
+            url: card.querySelector('footer a')?.href || ''
         },
         button: card.querySelector('.save:not(.application-toggle)')
     }));
@@ -146,6 +208,15 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
             && job.score >= Number(min.value);
     }
 
+    function validJobLink(value) {
+        try {
+            const url = new URL(value);
+            return url.protocol === 'https:' && !url.username && !url.password;
+        } catch {
+            return false;
+        }
+    }
+
     function savedCard(key, job) {
         const card = document.createElement('article');
         card.className = 'job';
@@ -154,7 +225,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
         const meta = document.createElement('p');
         meta.textContent = [job.company, job.location, job.date, job.score + '/100'].join(' · ');
         const footer = document.createElement('footer');
-        if (typeof job.url === 'string' && job.url.startsWith('https://')) {
+        if (typeof job.url === 'string' && validJobLink(job.url)) {
             const link = document.createElement('a');
             link.href = job.url;
             link.target = '_blank';
@@ -223,13 +294,14 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
         <div class="scan-actions"><button class="save" id="scan-now" type="button" disabled>Scan now</button>
         <label><input id="auto-scan" type="checkbox" disabled> Auto-scan<span id="scan-interval"></span></label></div>
         <p id="scan-status" role="status">Checking scanner status…</p>
-        <p id="scan-refresh"></p></section>'''
+        <p id="scan-refresh"></p><p id="scan-next" hidden></p></section>'''
         script += '''
         const scanControls = document.querySelector('[data-scan-revision]');
         const scanButton = document.getElementById('scan-now');
         const autoScan = document.getElementById('auto-scan');
         const scanStatus = document.getElementById('scan-status');
         const scanRefresh = document.getElementById('scan-refresh');
+        const scanNext = document.getElementById('scan-next');
         const intervalLabel = document.getElementById('scan-interval');
         const filters = window.history.state?.scoutFilters;
         if (filters) {
@@ -270,6 +342,8 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
                 let summary = 'Ready to scan.';
                 if (state.running) {
                     summary = 'Checking employer boards…';
+                } else if (state.last_result?.skipped) {
+                    summary = 'A scan or delivery is active in another Job Scout process.';
                 } else if (state.last_result) {
                     const last = state.last_result;
                     if (last.success) {
@@ -283,6 +357,10 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
                 scanRefresh.textContent = state.last_refresh
                     ? 'Latest data refresh: ' + new Date(state.last_refresh).toLocaleString()
                     : 'No successful scan recorded yet.';
+                scanNext.hidden = !state.next_scan_at;
+                scanNext.textContent = state.next_scan_at
+                    ? 'Next automatic scan: ' + new Date(state.next_scan_at).toLocaleString()
+                    : '';
             } catch {
                 if (currentRequest !== requestId) return;
                 scanStatus.textContent = 'Scanner disconnected. Keep the live dashboard terminal open.';
@@ -345,7 +423,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False):
     empty_report = '' if saved_page else '<p id="empty-report">No jobs found yet. Run a scan in your VS Code terminal.</p>'
     page = f'''<header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
     <h1>{title}</h1>{subtitle}{_navigation('/saved' if saved_page else '/') if live else ''}</header>
-    {scan_controls}{summary}
+    {scan_controls}{_telemetry_html(telemetry) if not saved_page else ''}{summary}
     <div class="bar"><input type="search" aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…"><select id="min" aria-label="Minimum match score"><option value="0">All scores</option><option value="40">40+</option><option value="60">60+</option><option value="80">80+</option></select>{saved_filter}<span id="count" role="status"></span></div>
     <p id="save-message" class="subtitle" role="status"></p>
     {'<p id="application-message" class="subtitle" role="status"></p>' if live else ''}
@@ -376,7 +454,7 @@ def applications_html(rows, updated=False):
         <input type="hidden" name="job" value="{h(row['key'])}">
         <label>Outcome<select name="value">{''.join(options)}</select></label>
         <button class="save" type="submit">Update outcome</button></form>
-        <footer><a href="{h(row['url'])}" target="_blank" rel="noopener noreferrer">Open official posting ↗</a>
+        <footer>{_posting_link(row['url'])}
         <form method="post" action="/applications/undo">
         <input type="hidden" name="job" value="{h(row['key'])}">
         <input type="hidden" name="value" value="no">
@@ -391,8 +469,8 @@ def applications_html(rows, updated=False):
     return _report_page('Applications', page)
 
 
-def render(rows, destination):
+def render(rows, destination, telemetry=None):
     out = Path(destination)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(dashboard_html(rows), encoding="utf-8")
+    out.write_text(dashboard_html(rows, telemetry=telemetry), encoding="utf-8")
     return out
