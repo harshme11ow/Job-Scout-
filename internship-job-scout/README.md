@@ -1,10 +1,10 @@
-# Internship Job Scout V2
+# Internship Job Scout V2.1
 
 **A focused, local-first internship job monitor for Windows + VS Code.**
 
 It discovers public employer job listings, filters for electrical engineering and related Summer 2027 internships, ranks matches using editable keywords, tracks which postings are new or gone, and **alerts you when new matching jobs appear**. SQLite and the dashboard run locally. The deterministic workflow works without an AI key. Optional OpenAI analysis and Pushover use their respective APIs when enabled.
 
-**What it actually searches:** public read-only job feeds on the **14 configured employer boards** in `config/sources.json`. Supported providers: **Greenhouse, Lever, Ashby**. This is an **employer watchlist, not the whole job market**. Large employers on Workday, SmartRecruiters, LinkedIn, Indeed, and custom career portals are *not* searched by this release. Add and enable more supported employer boards as needed. Some sample boards can migrate or return errors; failures are reported, and saved job data is retained.
+The default watchlist contains **181 researched employers**. **50 are enabled and live-verified** on Greenhouse, Lever, Ashby, or SmartRecruiters. The directory separately lists 93 verified manual entries, 13 restricted entries, 19 unverified entries, 5 failed feed checks, and 1 credentialed source. Other adapters are available for documented opt-in feeds. See [source coverage](SOURCE_COVERAGE_REPORT.md) and [provider setup](PROVIDERS.md).
 
 ## Quick start (Windows + VS Code)
 
@@ -29,11 +29,11 @@ uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 
 **Alternative:** double-click `START_SCOUT_WINDOWS.bat` to open the live dashboard. Keep its terminal open while using it.
 
-Click **Scan now** to fetch the latest employer listings. Turn on **Auto-scan** to scan immediately and every 60 minutes while the program is running. Turning it off prevents future automatic scans and lets any current scan finish. The dashboard shows its latest data refresh time and names any employer boards that failed. Use `dashboard --live --open --every-minutes 30` for a different interval of at least 15 minutes.
+Click **Scan now** to check eligible employer feeds. Source-specific intervals and temporary suspension limit repeated requests. Turn on **Auto-scan** to scan immediately and every 60 minutes while the program is running. Turning it off prevents future automatic scans and lets any current scan finish. The dashboard shows its latest data refresh time and names any employer boards that failed. Use `dashboard --live --open --every-minutes 30` for a different interval of at least 15 minutes.
 
 Auto-scan starts off each time you launch the dashboard. These scans check the feeds and refresh results in the browser. Alerts run through `scan --notify --report`, `watch`, or the scheduler task. The task and application use the same database lock.
 
-The first successful V2 scan establishes a **per-board baseline** for both existing and new boards. This keeps older openings from triggering a backlog of alerts or AI requests. Later discoveries scoring 75/100 or higher trigger immediate notifications by default. The daily digest uses 55/100. If you *want* initial job alerts, instead run the first scan with:
+The first successful scan of a newly enabled board establishes a **per-board baseline**. Existing V2 baselines and delivery history carry forward. This keeps older openings from triggering a backlog of alerts or AI requests. Later discoveries scoring 75/100 or higher trigger immediate notifications by default. The daily digest uses 55/100. If you *want* initial job alerts, instead run the first scan with:
 
 ```powershell
 py -3 -m job_scout scan --notify --report --alert-on-first-scan
@@ -138,30 +138,39 @@ Use **Save internship** to build a shortlist. Open **Saved jobs** in the live da
 
 The live dashboard uses `http://127.0.0.1:8765`. The live page and the offline file each keep their own browser shortlist.
 
-Use **Mark as applied** on a live listing after submitting your application. Open **Applications** to set the outcome to Pending, Ghosted, Rejected, Interview, or Offer. Applications stay visible there after the posting closes and are stored in the same database as CLI statuses. **Mark as not applied** removes the application and its outcome from that page.
+Use **Mark as applied** on a live listing after submitting your application. Open **Applications** to set the outcome to Pending, Ghosted, Rejected, Interview, or Offer. Applications stay visible there after the posting closes and are stored in the same database as CLI statuses. **Mark as not applied** removes the application and its outcome from that page and corrects its daily count.
+
+Open **Application activity** to track the goal of **10 applications per day**. The calendar shows your daily counts, remaining goal, and which jobs you applied to on the selected day. Marking a listing as applied or running `status JOB_ID applied` starts the count using the time zone in `config/schedule.json` (America/New_York by default). Use **Save application date** on the Applications page to log an older application or correct a date. Earlier records without a date count after you supply one. Updating an outcome or archiving a listing preserves the application date.
 
 Results are ordered by relevance score, highest first. Equal scores are sorted by posting date, newest first, with unavailable dates last. Greenhouse supplies the first publication date, Ashby supplies the most recent publication date, and Lever supplies the listing creation date when available. Dates are shown in UTC.
 
 ## Configure your employer watchlist
 
-Edit `config/sources.json`; each item names an employer and its public career-board identifier:
+Search the **Employer coverage and source health** section on the dashboard. It reports discoveries and each feed’s latest result, elapsed time, prior success, and next eligible scan. The official links let you visit manual and restricted employers directly.
 
-```json
-{"provider":"lever","slug":"hermeus","company":"Hermeus","enabled":true}
+```powershell
+.\.venv\Scripts\python.exe -m job_scout sources list
+.\.venv\Scripts\python.exe -m job_scout sources validate
+.\.venv\Scripts\python.exe -m job_scout sources test aecom
+.\.venv\Scripts\python.exe -m job_scout sources test
+.\.venv\Scripts\python.exe -m job_scout sources failed
+.\.venv\Scripts\python.exe -m job_scout sources report
+.\.venv\Scripts\python.exe -m job_scout sources disable aecom
+.\.venv\Scripts\python.exe -m job_scout sources enable aecom
 ```
 
-If the employer career-board URL is `https://jobs.lever.co/COMPANY`, use provider `lever`, slug `COMPANY`. If it is `https://job-boards.greenhouse.io/COMPANY`, use `greenhouse`. If `https://jobs.ashbyhq.com/COMPANY`, use `ashby`. Check the **actual board URL**; a company can change applicant-tracking systems. A failed board just prints a warning and doesn't wipe saved jobs. You can also turn any board off using `"enabled": false`.
+Use the [example source configuration](examples/sources.example.json) and [provider documentation](PROVIDERS.md) to verify a new feed. Test and validation commands make no AI calls and send no notifications. Job records are not modified by tests. A manual scan checks every enabled board outside a retry hold. Scheduled scans and the live dashboard respect each board’s configured interval.
 
 `config/profile.json` sets the target term, class year, degree, related majors, location rules, and ranking keywords. The target remains **Summer 2027** for a junior pursuing a bachelor's in Electrical and Electronics Engineering or a related major. Missing term or degree details are flagged for review and reduce relevance. Set `allow_uncertain_term` or `allow_uncertain_degree` to false for strict matching. The scout excludes clearly incompatible class-year requirements. It flags unclear junior-year eligibility and stated graduation or return-to-school dates for review.
 
-The search requires a U.S. work location. New York, California, and metro Atlanta get the highest location boost. Texas, Massachusetts, and Washington are secondary engineering markets. Elsewhere, the scout accepts explicitly named exceptions, currently NASA Pathways and Kennedy Space Center in Florida, when the listing meets the internship, term, and degree criteria. NASA's federal Pathways postings are published through [USAJOBS](https://www.nasa.gov/careers/how-to-apply/), outside the current employer feeds.
+Georgia and the southeastern U.S. receive the highest geographic boosts. Eligible U.S. positions nationwide remain in scope. Remote and hybrid work are identified separately. An incomplete location is flagged for review, and confirmed international roles are excluded by default. Edit the profile's geography options to change these rules. Co-ops, student trainees, student engineers, and undergraduate research roles may qualify. Generic software positions need relevant hardware, embedded, or electrical evidence. The NASA Pathways entry requires authorized USAJOBS credentials. [NASA recruitment](https://www.nasa.gov/careers/how-to-apply/)
 
 API documentation:
 - [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
 - [Lever Public Postings API](https://github.com/lever/postings-api)
 - [Ashby Public Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api)
 
-Job Scout uses public HTTPS GETs for those job feeds. Optional notification and analysis providers have separate endpoints. Board entries can set `retry_attempts`, `request_spacing_seconds`, and `max_retry_wait_seconds`. A failed or incomplete feed preserves its prior listings.
+Job Scout uses four workers, per-domain pacing, bounded requests and pagination, conditional validation for complete single-response feeds, and a configurable temporary hold after repeated failures. Individual board entries support scan intervals, timeouts, retries, and suspension thresholds. Partial and failed snapshots preserve existing listings. An additive SQLite migration adds origin records and feed health while retaining job IDs, applications, notes, AI data, and delivery history.
 
 ## Optional AI assessments
 
@@ -203,13 +212,16 @@ $scoutDemo = Join-Path $env:TEMP ('job-scout-demo-' + [guid]::NewGuid())
 ```text
 internship-job-scout/
   config/
-    sources.json             # employer board watchlist
+    sources.json             # employer directory and per-source policies
     profile.json             # title/domain/location scoring preferences
     notifications.json       # immediate/digest delivery and channel switches
     ai.json                  # opt-in model and budget settings
     schedule.json            # scan/digest timing and IANA time zone
   job_scout/
-    feeds.py                 # Greenhouse/Lever/Ashby read-only adapters
+    feeds.py                 # HTTP pacing and Greenhouse/Lever/Ashby adapters
+    providers.py             # additional documented feeds
+    sources.py               # source CLI, validation, and health telemetry
+    identity.py              # cross-source provenance and deduplication
     scoring.py               # deterministic filtering and relevance
     store.py                 # SQLite tracking + notification deduplication
     notify.py                # log, desktop, SMTP, and Pushover deliveries

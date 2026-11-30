@@ -1,6 +1,29 @@
 """Additive V2 storage. Existing job rows and tracking fields stay in place."""
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS application_activity (
+    job_key TEXT PRIMARY KEY REFERENCES jobs(key), applied_on TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_application_activity_day ON application_activity(applied_on);
+CREATE TABLE IF NOT EXISTS job_origins (
+    provider TEXT NOT NULL, slug TEXT NOT NULL, external_key TEXT PRIMARY KEY,
+    job_key TEXT NOT NULL REFERENCES jobs(key), employer TEXT NOT NULL, requisition TEXT NOT NULL,
+    title_key TEXT NOT NULL, location_key TEXT NOT NULL, term_key TEXT NOT NULL, url TEXT NOT NULL, link_identity TEXT NOT NULL,
+    last_seen TEXT NOT NULL, active INTEGER NOT NULL, matches_profile INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_origins_link ON job_origins(link_identity);
+CREATE INDEX IF NOT EXISTS idx_origins_board ON job_origins(provider,slug,job_key);
+CREATE INDEX IF NOT EXISTS idx_origins_job ON job_origins(job_key,active);
+CREATE INDEX IF NOT EXISTS idx_origins_req ON job_origins(employer,requisition,title_key,location_key);
+CREATE TABLE IF NOT EXISTS source_health (
+    source_id TEXT PRIMARY KEY, provider TEXT NOT NULL, slug TEXT NOT NULL,
+    attempted_at TEXT NOT NULL, success_at TEXT, elapsed_ms INTEGER NOT NULL,
+    state TEXT NOT NULL, category TEXT NOT NULL, http_code INTEGER,
+    listings INTEGER, relevant INTEGER, discovered INTEGER NOT NULL,
+    total_discovered INTEGER NOT NULL, failures INTEGER NOT NULL,
+    next_scan TEXT NOT NULL, hold_until TEXT, etag TEXT NOT NULL, modified TEXT NOT NULL,
+    request_signature TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS scan_runs (
     id INTEGER PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT NOT NULL,
     success INTEGER NOT NULL, boards INTEGER NOT NULL, failed TEXT NOT NULL,

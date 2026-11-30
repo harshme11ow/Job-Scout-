@@ -18,7 +18,9 @@ US_NAMES = {"us", "usa", "united states", "united states of america"}
 FOREIGN_MARKERS = {
     "canada", "british columbia", "alberta", "saskatchewan", "manitoba",
     "quebec", "new brunswick", "nova scotia", "united kingdom", "uk",
-    "england", "germany", "india", "australia", "mexico", "georgia (country)",
+    "england", "germany", "india", "australia", "mexico", "georgia (country)", "france", "japan",
+    "china", "netherlands", "switzerland", "spain", "italy", "israel", "brazil", "singapore",
+    "poland", "denmark", "sweden", "finland", "turkey", "türkiye", "ireland", "south korea",
 }
 CITY_STATES = {
     "atlanta": "GA", "greater atlanta": "GA", "atlanta metropolitan area": "GA",
@@ -96,7 +98,45 @@ def _location_exception(job, locations, profile):
     return None
 
 
+def workplace(job):
+    value = " ".join((job.work_mode or "", job.location))
+    if re.search(r"\bhybrid\b", value, re.I):
+        return "hybrid"
+    if re.search(r"\b(?:remote|telecommute|virtual)\b", value, re.I):
+        return "remote"
+    return ""
+
+
 def location_match(job, profile):
+    settings = profile.get("geography")
+    if settings is not None:
+        locations = us_locations(job.location, job.country)
+        mode = workplace(job)
+        foreign = bool(job.country and _country_name(job.country) not in US_NAMES) or (
+            not locations and any(re.search(rf"\b{re.escape(marker)}\b", job.location, re.I) for marker in FOREIGN_MARKERS)
+        )
+        if foreign:
+            return ("international", "International location") if settings.get("include_international") else None
+        if mode == "remote" and not settings.get("include_remote", True):
+            return None
+        if any(state == "GA" for state, _ in locations):
+            return "georgia", "Georgia"
+        if any(state in settings.get("southeast_states", ()) for state, _ in locations):
+            return "southeast", "Southeastern U.S."
+        exception = _location_exception(job, locations, profile)
+        if exception:
+            return "exception", exception
+        if mode == "remote":
+            return "remote", "Remote work location"
+        if locations:
+            return ("nationwide", "Nationwide U.S.") if settings.get("include_nationwide", True) else None
+        if settings.get("include_unknown", True):
+            return "unknown", "Work location unconfirmed"
+        return None
+    return _legacy_location(job, profile)
+
+
+def _legacy_location(job, profile):
     locations = us_locations(job.location, job.country)
     if not locations:
         return None

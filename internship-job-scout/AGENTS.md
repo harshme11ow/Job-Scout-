@@ -28,7 +28,10 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 | Path | Responsibility |
 | --- | --- |
 | `job_scout/__main__.py` | `argparse` CLI; orchestrates scan, watch, list, show, status, note, dashboard, export, and notification tests |
-| `job_scout/feeds.py` | Public HTTPS GET requests, HTML-to-text normalization, Greenhouse/Lever/Ashby feed adapters |
+| `job_scout/feeds.py` | HTTPS pacing, normalization, and Greenhouse/Lever/Ashby adapters |
+| `job_scout/providers.py` | SmartRecruiters, Recruitee XML, Personio XML, RSS/Atom, structured feeds, and USAJOBS |
+| `job_scout/sources.py` | Watchlist validation, source CLI, and persistent feed health |
+| `job_scout/identity.py` | Canonical application identity and active source provenance |
 | `job_scout/models.py` | Immutable `Job` and scoring `Result` dataclasses |
 | `job_scout/scoring.py` | Deterministic internship/role eligibility, weighted relevance score (0–100), reasons and warnings |
 | `job_scout/store.py` | SQLite schema, per-board scan transactions, deduplication, user statuses/notes, alert delivery records |
@@ -37,7 +40,7 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 | `job_scout/scheduling.py` | Platform-neutral scheduling policy and per-database process lock |
 | `job_scout/v2_schema.py` | Additive scan, AI, and notification tables |
 | `job_scout/report.py` | Self-contained, offline HTML dashboard; safely escapes job-feed text |
-| `config/sources.json` | Enabled employer boards: provider, slug, company, enabled |
+| `config/sources.json` | Employer directory, access evidence, scan policy, and verification state |
 | `config/profile.json` | Summer/year, skills/interests, preferred states, relocation preference |
 | `config/notifications.json` | Immediate and digest thresholds plus channel settings |
 | `config/ai.json`, `config/schedule.json` | AI models and limits, scan interval, and digest time zone |
@@ -46,7 +49,7 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 | `START_SCOUT_WINDOWS.bat` | Windows launcher |
 | `INSTALL_DAILY_CHECK.ps1`, `UNINSTALL_DAILY_CHECK.ps1` | Explicit installation/removal of the Windows scheduler dispatcher |
 
-Supported feed providers are **Greenhouse, Lever, Ashby only**. Additional providers must be separately researched, implemented, tested, and approved. A board appearing in `sources.json` does **not** guarantee it remains active or has any relevant vacancies. Keep source URLs official; do not fabricate listings or claim market-wide coverage.
+Provider support and access conditions are documented in `PROVIDERS.md`. Only enable verified public or explicitly authorized sources. Retain unsupported employers as manual entries, and document verification and coverage in `SOURCE_COVERAGE_REPORT.md`.
 
 ## 4. Development and testing commands
 
@@ -85,17 +88,17 @@ The default immediate threshold is 75 and the daily digest threshold is 55 in `c
 7. **User status is informational only.** `status ... applied` records an action the user completed manually; Job Scout never applies on their behalf.
 8. **Always escape untrusted strings** in HTML reports, shell/PowerShell, SQL, and notifications. Job titles, descriptions, company labels, and URLs come from external feeds and are untrusted data. Do not inject them into executable scripts, raw HTML, or arbitrary command-line arguments.
 9. **Conservative networking:** use public read-only HTTPS job APIs, reasonable timeouts, bounded response sizes, and modest request concurrency. Do not quietly add tracking/telemetry, scraping proxies, cookie capture, or auth flows.
-10. **Eligibility requires verification.** Preserve the U.S. location configuration. Flag unstated dates, qualifications, and work authorization. Keep deterministic ranking independent of optional AI.
+10. **Eligibility requires verification.** Preserve configurable Georgia, Southeast, nationwide, hybrid, remote, and international or unknown classification. Flag unstated dates, qualifications, and work authorization. Keep deterministic ranking independent of optional AI.
 11. **AI is opt-in.** Assess only queued or explicitly requested jobs, disable tools, validate quoted evidence, and reserve spending before every attempt. Cache by job, content, profile, prompt, model, and stage. Keep ambiguous charges reserved and preserve deterministic scans when AI fails.
 12. **Scheduling is explicit.** Share the scan and delivery lock across manual scans, the live dashboard, watch mode, and scheduler ticks. Keep OS task installation and removal user-initiated.
 
 ## 6. Common change recipes
 
-**Add a company:** Confirm the live official job-board URL and one of the three supported providers, then add `{ "provider": "lever|greenhouse|ashby", "slug": "...", "company": "...", "enabled": true }` to `config/sources.json`. Validate the provider/slug against the public endpoint. Don't insert speculative slugs or announce a working feed without a successful check.
+**Add a company:** Confirm the official career site, exact feed, allowed access, and scope. Start disabled. Use `sources verify` and `sources enable` after documenting evidence. Never guess a tenant or label a mock result as live.
 
 **Improve job matching:** Modify `eligible()` / `score()` in `job_scout/scoring.py` and add tests for missed relevant jobs **and** false positives. Keep weighted reasons explainable and the score 0–100. Do not infer a user's eligibility from keywords alone.
 
-**Add a feed adapter:** Implement a separate provider-specific official read-only API parser in `feeds.py`; ensure stable source IDs, valid HTTPS links, plain-text descriptions, useful locations, and safe behavior for partial/malformed payloads. Test fixtures with the provider's known response shape. Do not treat truncated or partial results as authoritative board closure.
+**Add a feed adapter:** Implement a provider-specific callback in `providers.py` or extend the legacy adapters in `feeds.py`; ensure stable source IDs, valid HTTPS links, plain-text descriptions, useful locations, and safe behavior for partial/malformed payloads. Test fixtures with the provider's known response shape. Do not treat truncated or partial results as authoritative board closure.
 
 **Change notifications:** Update `notify.py` and tests together. Preserve channel deduplication, per-channel retries, opt-in email, privacy, and notification throttling. Windows desktop balloons require an interactive Windows session; never assume they always appear.
 

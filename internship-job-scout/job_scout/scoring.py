@@ -1,9 +1,18 @@
 """Deterministic explainable heuristic; scores are NOT hiring probabilities."""
 import re
-from .locations import location_match
+from .locations import location_match, workplace
 from .models import Result
 
-ROLE_PATTERN = re.compile(r"electrical|electronics|avionics|embedded|firmware|hardware|power|controls|electromechanical|systems? engineer|test engineer|engineering intern|engineer intern", re.I)
+TECHNICAL = re.compile(
+    r"\b(?:electrical|electronics|avionics|embedded|firmware|hardware|power electronics|power systems|"
+    r"power distribution|controls?|electromechanical|fpga|asic|rf|radio frequency|pcb|semiconductor|"
+    r"microelectronics|analog|digital design|mechatronics|validation|test engineering|systems? engineering|"
+    r"battery management|signal integrity|silicon|circuit design|instrumentation|telemetry|plc)\b", re.I)
+ROLE_PATTERN = re.compile(r"power|systems? engineer|test engineer|engineering intern|engineer intern", re.I)
+ALTERNATE_ENTRY = re.compile(r"\b(?:co[- ]?op|cooperative education|student (?:engineer|trainee)|undergraduate research)\b", re.I)
+NON_ENGINEERING = re.compile(r"\b(?:sales|marketing|business|finance|accounting|recruiting|human resources|product marketing|graphic design)\b", re.I)
+GRADUATE_TITLE = re.compile(r"^\s*graduate (?:intern|research)|\b(?:ph\.?d\.?|graduate[- ]only)[- ]+(?:intern|research)", re.I)
+SUMMER_START = re.compile(r"\b(?:start(?:s|ing)?|begin(?:s|ning)?|commenc(?:e|es|ing)|duration)\b[^.;!?\n]{0,55}\b(?:may|june|july)\s*(?:\d{1,2},?\s+)?(20\d{2})\b", re.I)
 INTERNSHIP_PATTERN = re.compile(r"\bintern(?:ship)?\b", re.I)
 TERM_PATTERN = re.compile(r"\b(spring|summer|fall|autumn|winter)\s*[-–/]?\s*(20\d{2})\b|\b(20\d{2})\s*[-–/]?\s*(spring|summer|fall|autumn|winter)\b", re.I)
 UNDERGRADUATE = re.compile(r"\b(?:bachelor(?:['’]s|s)?|b\.?s\.?(?:e\.?)?|b\.?eng\.?|undergrad(?:uate)?s?|four[- ]year degree)\b", re.I)
@@ -51,7 +60,8 @@ ALIASES = {
     "electrical engineering": [r"electrical engineer", r"electrical design", r"electrical systems"],
     "multidisciplinary": [r"cross.functional", r"multidisciplinary", r"interdisciplinary"],
 }
-LOCATION_POINTS = {"preferred": 18, "exception": 7, "hub": 4}
+LOCATION_POINTS = {"georgia": 20, "southeast": 13, "nationwide": 5, "remote": 5, "unknown": 0,
+                   "international": 0, "preferred": 18, "exception": 7, "hub": 4}
 
 
 def has_phrase(text, phrase):
@@ -121,9 +131,24 @@ def qualification_clauses(description):
     return re.split(r"\n+|(?<=\w{3}\.)\s+|(?<=[!?])\s+", description)
 
 
+def _term_evidence(clauses):
+    described = set().union(*(posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)))
+    for clause in clauses:
+        if not OTHER_DATE.search(clause):
+            described.update(("summer", match) for match in SUMMER_START.findall(clause))
+    return described
+
+
 def eligible(job, profile):
     title = job.title
-    if not INTERNSHIP_PATTERN.search(title):
+    alternate = profile.get("allow_alternate_student_titles", False)
+    if NON_ENGINEERING.search(title) or GRADUATE_TITLE.search(title):
+        return False
+    student = INTERNSHIP_PATTERN.search(title) or alternate and (
+        ALTERNATE_ENTRY.search(title) or INTERNSHIP_PATTERN.search(job.employment_type)
+        or re.search(r"\bearly careers?\b", title, re.I) and INTERNSHIP_PATTERN.search(job.description)
+    )
+    if not student:
         return False
     target = (profile["target_season"].lower(), str(profile["target_year"]))
     title_terms = posting_terms(title)
@@ -137,7 +162,7 @@ def eligible(job, profile):
         title_years = re.findall(r"\b20\d{2}\b", title)
         if title_years and target[1] not in title_years:
             return False
-        described = set().union(*(posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)))
+        described = _term_evidence(clauses)
         if target not in described and (described or not profile.get("allow_uncertain_term", False)):
             return False
     location = location_match(job, profile)
@@ -145,7 +170,11 @@ def eligible(job, profile):
         return False
     class_ok, _ = compatible_class(clauses, profile["class_year"])
     degree = degree_fit(clauses, profile)
-    role_match = ROLE_PATTERN.search(title) or any(has_phrase(title, term) for term in profile.get("search_keywords", ()))
+    specific = TECHNICAL.search(title) or any(has_phrase(title, term) for term in profile.get("search_keywords", ()))
+    technical_body = TECHNICAL.search(job.description)
+    if alternate and re.search(r"\bsoftware(?: engineering| engineer| development)?\b", title, re.I) and not specific and not technical_body:
+        return False
+    role_match = specific or ROLE_PATTERN.search(title) or alternate and technical_body
     if not role_match and not (degree is True and (location[0] == "exception" or profile.get("allow_relevant_description", False))):
         return False
     return (class_ok and not any(GRADUATE_ONLY.search(clause) and not UNDERGRADUATE.search(clause)
@@ -162,9 +191,7 @@ def score(job, profile):
     term_key = (profile["target_season"].lower(), str(profile["target_year"]))
     reasons = []
     flags = []
-    if term_key in posting_terms(job.title) or any(
-        term_key in posting_terms(clause) for clause in clauses if not OTHER_DATE.search(clause)
-    ):
+    if term_key in posting_terms(job.title) or term_key in _term_evidence(clauses):
         reasons.append(f"{target} internship")
     else:
         total -= 8
@@ -200,6 +227,13 @@ def score(job, profile):
         tier, reason = location
         total += LOCATION_POINTS[tier]
         reasons.append(reason)
+        if tier == "unknown":
+            flags.append("Confirm where the internship can be worked")
+    mode = workplace(job)
+    if mode == "hybrid":
+        reasons.append("Hybrid work arrangement")
+    if mode == "remote":
+        flags.append("Confirm remote work location restrictions")
     if re.search(r"\b(u\.s\. persons?|us persons?|security clearance|citizenship|export.controlled|itar)\b", text):
         flags.append("Check citizenship/export-control/security eligibility yourself")
     return Result(score=max(0, min(100, total)), reasons=tuple(reasons), flags=tuple(flags))

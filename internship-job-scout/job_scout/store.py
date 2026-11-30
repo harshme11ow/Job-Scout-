@@ -3,7 +3,7 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from .identity import canonical, existing_key, record_origin, seed_origins, update_presence
 from .v2_schema import SCHEMA
 
 APPLICATION_STATUSES = ('applied', 'ghosted', 'rejected', 'interview', 'offer')
@@ -59,6 +59,12 @@ def connect(path):
                 db.execute("UPDATE jobs SET published='' WHERE provider='greenhouse'")
                 db.execute('PRAGMA user_version = 1')
     db.executescript(SCHEMA)
+    if db.execute('PRAGMA user_version').fetchone()[0] < 2:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('PRAGMA user_version').fetchone()[0] < 2:
+                seed_origins(db)
+                db.execute('PRAGMA user_version = 2')
     return db
 
 
@@ -66,43 +72,36 @@ def _has_match_column(db):
     return any(column['name'] == 'matches_profile' for column in db.execute('PRAGMA table_info(jobs)'))
 
 
-def canonical(url):
-    p = urlsplit(url)
-    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip('/'), '', ''))
-
-
-def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False):
+def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False, complete=True, rolling=False):
     """Atomically save one fetched board; first scan establishes a per-board baseline."""
     provider = source['provider']
     slug = source['slug']
     company = source['company']
     is_demo = provider == 'demo'
-    already_scanned = db.execute(
-        'SELECT 1 FROM boards WHERE provider=? AND slug=?', (provider, slug)
-    ).fetchone() is not None
     has_v2_baseline = db.execute(
         'SELECT 1 FROM v2_boards WHERE provider=? AND slug=?', (provider, slug)
     ).fetchone() is not None
-    new_alerts_allowed = ((already_scanned and has_v2_baseline) or baseline_alerts) and not is_demo
+    new_alerts_allowed = (has_v2_baseline or baseline_alerts) and not is_demo
     stamp = now_utc()
     counts = {'added': 0, 'changed': 0, 'existing': 0, 'duplicates': 0, 'filtered': 0}
     with db:
-        # Only do this AFTER the caller has successfully retrieved and parsed the full feed.
-        db.execute('UPDATE jobs SET active=0 WHERE provider=? AND slug=?', (provider, slug))
+        if complete:
+            db.execute('UPDATE job_origins SET active=0 WHERE provider=? AND slug=?', (provider, slug))
         for job in jobs:
             if not eligible(job, profile):
                 counts['filtered'] += 1
-                db.execute('''UPDATE jobs SET active=1, matches_profile=0, last_seen=?
-                              WHERE key=? AND provider=? AND slug=?''',
-                           (stamp, job.key, provider, slug))
+                origin = db.execute('SELECT job_key FROM job_origins WHERE external_key=?', (job.key,)).fetchone()
+                if origin:
+                    record_origin(db, source, job, origin[0], stamp, False)
+                    db.execute('UPDATE jobs SET last_seen=? WHERE key=?', (stamp, origin[0]))
+                continue
+            key = job.key if is_demo else existing_key(db, source, job)
+            if key != job.key:
+                counts['duplicates'] += 1
+                record_origin(db, source, job, key, stamp, True)
+                db.execute('UPDATE jobs SET last_seen=? WHERE key=?', (stamp, key))
                 continue
             normal_url = canonical(job.url)
-            dup = None if is_demo else db.execute(
-                'SELECT key FROM jobs WHERE canonical_url=? AND key<>?',
-                (normal_url, job.key)).fetchone()
-            if dup:
-                counts['duplicates'] += 1
-                continue
             original = db.execute('SELECT title,location,description,url FROM jobs WHERE key=?',
                                   (job.key,)).fetchone()
             rank = score(job, profile)
@@ -131,14 +130,18 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
                      json.dumps(rank.reasons), json.dumps(rank.flags),
                      int(new_alerts_allowed), int(is_demo)))
                 counts['added'] += 1
+            record_origin(db, source, job, job.key, stamp, True)
             if new_alerts_allowed and (material or not original):
                 db.execute('INSERT OR IGNORE INTO analysis_queue(job_key) VALUES (?)', (job.key,))
-        db.execute('''INSERT INTO boards (provider,slug,company,scanned_at) VALUES (?,?,?,?)
-                      ON CONFLICT(provider,slug) DO UPDATE SET
-                      company=excluded.company,scanned_at=excluded.scanned_at''',
-                   (provider, slug, company, stamp))
-        db.execute('INSERT OR IGNORE INTO v2_boards(provider,slug) VALUES (?,?)', (provider, slug))
-    return counts, not (already_scanned and has_v2_baseline)
+        update_presence(db, source)
+        if complete:
+            db.execute('''INSERT INTO boards (provider,slug,company,scanned_at) VALUES (?,?,?,?)
+                          ON CONFLICT(provider,slug) DO UPDATE SET
+                          company=excluded.company,scanned_at=excluded.scanned_at''',
+                       (provider, slug, company, stamp))
+        if complete or rolling:
+            db.execute('INSERT OR IGNORE INTO v2_boards(provider,slug) VALUES (?,?)', (provider, slug))
+    return counts, (complete or rolling) and not has_v2_baseline
 
 
 def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, include_inactive=False):
@@ -160,34 +163,66 @@ def get(db, key):
     return db.execute('SELECT * FROM jobs WHERE key=?', (key,)).fetchone()
 
 
-def update_status(db, key, status):
+def update_status(db, key, status, *, applied_on=None):
     if status not in STATUSES:
         raise ValueError('Allowed statuses: ' + ', '.join(STATUSES))
     with db:
+        if status == 'applied':
+            _mark_new_application(db, key, applied_on)
         cur = db.execute('UPDATE jobs SET status=? WHERE key=?', (status, key))
     if cur.rowcount == 0:
         raise KeyError(key)
 
 
 def list_applications(db):
-    return db.execute(f'''SELECT * FROM jobs
-        WHERE is_demo=0 AND status IN ({APPLICATION_PLACEHOLDERS})
-        ORDER BY company COLLATE NOCASE, title COLLATE NOCASE, key''',
+    return db.execute(f'''SELECT j.*, a.applied_on FROM jobs j
+        LEFT JOIN application_activity a ON a.job_key=j.key
+        WHERE j.is_demo=0 AND j.status IN ({APPLICATION_PLACEHOLDERS})
+        ORDER BY j.company COLLATE NOCASE, j.title COLLATE NOCASE, j.key''',
         APPLICATION_STATUSES).fetchall()
 
 
-def set_applied(db, key, applied):
-    target = 'applied' if applied else 'new'
-    comparison = 'NOT IN' if applied else 'IN'
+def _mark_new_application(db, key, applied_on):
+    result = db.execute(f'''UPDATE jobs SET status='applied'
+        WHERE key=? AND is_demo=0 AND status NOT IN ({APPLICATION_PLACEHOLDERS})''',
+        (key, *APPLICATION_STATUSES))
+    if result.rowcount:
+        day = applied_on or datetime.fromisoformat(now_utc()).date()
+        db.execute('INSERT OR IGNORE INTO application_activity(job_key,applied_on) VALUES (?,?)',
+                   (key, day.isoformat()))
+
+
+def set_applied(db, key, applied, *, applied_on=None):
     with db:
-        row = db.execute(f'''UPDATE jobs
-            SET status=CASE WHEN status {comparison} ({APPLICATION_PLACEHOLDERS})
-                THEN ? ELSE status END
-            WHERE key=? AND is_demo=0 RETURNING status''',
-            (*APPLICATION_STATUSES, target, key)).fetchone()
-    if row is None:
-        raise KeyError(key)
+        if applied:
+            _mark_new_application(db, key, applied_on)
+            row = db.execute('SELECT status FROM jobs WHERE key=? AND is_demo=0', (key,)).fetchone()
+        else:
+            row = db.execute(f"""UPDATE jobs SET status=CASE WHEN status IN ({APPLICATION_PLACEHOLDERS})
+                THEN 'new' ELSE status END WHERE key=? AND is_demo=0 RETURNING status""",
+                (*APPLICATION_STATUSES, key)).fetchone()
+        if row is None:
+            raise KeyError(key)
+        if not applied:
+            db.execute('DELETE FROM application_activity WHERE job_key=?', (key,))
     return row['status']
+
+
+def set_application_date(db, key, day):
+    with db:
+        result = db.execute(f'''INSERT INTO application_activity(job_key, applied_on)
+            SELECT key, ? FROM jobs WHERE key=? AND is_demo=0 AND status IN ({APPLICATION_PLACEHOLDERS})
+            ON CONFLICT(job_key) DO UPDATE SET applied_on=excluded.applied_on''',
+            (day.isoformat(), key, *APPLICATION_STATUSES))
+        if result.rowcount == 0:
+            raise KeyError(key)
+
+
+def application_activity(db, first_day, last_day):
+    return db.execute('''SELECT a.applied_on, j.title, j.company, j.url, j.status FROM application_activity a
+        JOIN jobs j ON j.key=a.job_key WHERE j.is_demo=0 AND a.applied_on BETWEEN ? AND ?
+        ORDER BY a.applied_on, j.company COLLATE NOCASE, j.title COLLATE NOCASE, j.key''',
+        (first_day.isoformat(), last_day.isoformat())).fetchall()
 
 
 def set_application_outcome(db, key, status):

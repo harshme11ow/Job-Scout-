@@ -35,6 +35,9 @@ class Job:
     published: str = ""
     is_demo: bool = False
     country: str = ""
+    requisition_id: str = ""
+    work_mode: str = ""
+    employment_type: str = ""
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,9 @@
 """Static, local, self-contained HTML report; NO web telemetry or form submission."""
+import calendar
 import html
 import json
-from datetime import datetime
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from .models import posting_date_label, valid_posting_url
 from .store import APPLICATION_STATUSES
@@ -69,6 +71,54 @@ def _assessment_html(state):
     · Priority {h(result['priority'])}</p><p>{h(result['recommendation_reason'])}</p>{''.join(lists)}</details>'''
 
 
+def _coverage_html(data):
+    if not data:
+        return ""
+    rows = []
+    for source in data["rows"]:
+        state = source.get("verification_status", "UNVERIFIED")
+        health = source.get("state", "awaiting first scan") if source["automatic"] else "disabled"
+        if source["automatic"] and source.get("hold_until"):
+            if datetime.fromisoformat(source["hold_until"]) > datetime.now(timezone.utc):
+                health = "temporarily suspended"
+        if source.get("category") and source["automatic"]:
+            health += " · " + source["category"].replace("_", " ")
+        if source["automatic"] and source.get("state") == "success" and source.get("relevant") == 0:
+            health += " · zero relevant internships"
+        if source["automatic"] and source.get("http_code"):
+            health += f" · HTTP {source['http_code']}"
+        url = source.get("careers_url", "")
+        label = h(source["company"])
+        if valid_posting_url(url):
+            label = f'<a href="{h(url)}" target="_blank" rel="noopener noreferrer">{label}</a>'
+        filters = " ".join((source["company"], source.get("industry", ""), source.get("platform", ""),
+                            *source.get("regions", ()), state, health))
+        rows.append(f'''<tr data-employer="{h(filters)}" data-verification="{h(state)}">
+        <td>{label}<br><small>{h(source.get('industry', 'Other'))} · {h(source.get('priority','—'))}
+         · {h(', '.join(source.get('regions', ())))}</small></td>
+        <td>{h(source.get('platform', source.get('provider', 'Unknown')))}</td>
+        <td>{h(state.replace('_', ' ').title())}<br><small>{h(health)}</small></td>
+        <td>{h(source.get('attempted_at', '—'))}<br><small>Successful {h(source.get('success_at') or '—')}<br>
+        Next eligible {h(source.get('next_scan', '—'))}</small></td>
+        <td>{h(source.get('listings') if source.get('listings') is not None else '—')} listings ·
+        {h(source.get('relevant') if source.get('relevant') is not None else '—')} relevant<br>
+        <small>{h(source.get('discovered', 0))} new / {h(source.get('total_discovered', 0))} since V2.1 ·
+        {h(source.get('elapsed_ms', '—'))} ms · {h(source.get('failures', 0))} consecutive issues</small></td></tr>''')
+    summary = " · ".join(f"{key.replace('_', ' ').title()} {count}" for key, count in sorted(data["statuses"].items()))
+    industry = " · ".join(f"{name} {count}" for name, count in data["industries"].items())
+    regions = " · ".join(f"{name} {count}" for name, count in data["regions"].items())
+    durations = " · ".join(f"{scan['elapsed']} s" for scan in data.get("recent_scans", []))
+    return f'''<details class="scan-controls telemetry"><summary>Employer coverage and source health</summary>
+    <p>{data['total']} employers · {data['automatic']} monitored · {data['manual']} verified manual ·
+    {data['restricted']} restricted · {data['failed']} failed</p>
+    <p>{h(summary)}</p><p>Supported feeds {h(', '.join(data['providers']))}</p>
+    <p>{h(industry)}</p><p>{h(regions)}</p>
+    <p>Recent scan durations {h(durations or 'Unavailable')}</p>
+    <label>Find an employer <input type="search" id="employer-search" placeholder="Name, industry, region, or status"></label>
+    <div class="coverage-scroll"><table><thead><tr><th>Employer</th><th>Platform</th><th>Status</th>
+    <th>Scan history (UTC)</th><th>Listings and timing</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></details>'''
+
+
 def _telemetry_html(data):
     if not data:
         return ''
@@ -124,6 +174,7 @@ def _report_style():
     .save{cursor:pointer;border:1px solid var(--accent);border-radius:8px;padding:8px 12px;background:transparent;color:var(--accent);font:inherit;font-size:.83rem}.save:hover{background:#11243a}
     code{font-size:.68rem;color:#8e9db5;overflow-wrap:anywhere}.saved-filter{white-space:nowrap}.saved-history{margin-top:24px}
     .telemetry{margin:12px 0}.telemetry details{margin-top:8px}
+    .coverage-scroll{overflow-x:auto;margin-top:12px}.coverage-scroll table{width:100%;border-collapse:collapse}.coverage-scroll th,.coverage-scroll td{padding:7px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.coverage-scroll a{color:var(--accent)}.coverage-scroll small{color:var(--muted)}
     .scan-controls{padding:14px 16px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
     .scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.scan-controls p{margin:8px 0 0;color:var(--muted);font-size:.9rem}
     .scan-actions button:disabled{cursor:default;opacity:.55}
@@ -131,7 +182,25 @@ def _report_style():
     .job-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .outcome-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
     .outcome-form label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
-    .outcome-form select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+    .outcome-form select,.outcome-form input[type="date"]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+    .activity-summary,.activity-calendar{padding:clamp(12px,3vw,22px);margin-bottom:16px}
+    .activity-summary h2,.activity-calendar h2{margin:0}
+    .activity-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 12px}
+    .activity-stats .kpi{padding:10px;background:var(--bg)}
+    .activity-progress{width:100%;height:12px;accent-color:var(--accent)}
+    .activity-month,.activity-month nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+    .activity-month{justify-content:space-between;margin-bottom:10px}
+    .activity-month a,.activity-jobs a,.activity-summary a{color:var(--accent)}
+    .activity-calendar table{border-collapse:separate;border-spacing:3px;table-layout:fixed;width:100%}
+    .activity-calendar th{color:var(--muted);font-size:.8rem;font-weight:600}
+    .activity-calendar td{text-align:center;padding:0}
+    .calendar-day{display:grid;min-height:52px;place-content:center;gap:1px;padding:3px 1px;border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none;font-size:.9rem}
+    .calendar-day small{color:var(--accent);font-size:.76em;font-weight:600}
+    .calendar-day:hover,.calendar-day[aria-current]{background:#202e46;border-color:var(--accent)}
+    .calendar-day.goal-met small{color:#9ce7bc}
+    .calendar-day.future{color:var(--muted);border-color:transparent}
+    .activity-jobs{margin:8px 0 0;padding-left:22px}
+    .activity-jobs li{margin:5px 0}
     [hidden]{display:none!important}
     @media(max-width:760px){.jobs{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar input[type="search"]{min-width:100%}}
     '''
@@ -147,7 +216,8 @@ def _report_page(title, content, script=''):
 
 def _navigation(current):
     links = []
-    for path, label in (('/', 'Internship matches'), ('/saved', 'Saved jobs'), ('/applications', 'Applications')):
+    for path, label in (('/', 'Internship matches'), ('/saved', 'Saved jobs'),
+                        ('/applications', 'Applications'), ('/activity', 'Application activity')):
         active = ' aria-current="page"' if path == current else ''
         links.append(f'<a href="{path}"{active}>{label}</a>')
     return f'<nav class="page-nav" aria-label="Job Scout pages">{"".join(links)}</nav>'
@@ -285,6 +355,14 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     input.addEventListener('input', update);
     min.addEventListener('change', update);
     savedOnly.addEventListener('change', update);
+    const employerSearch = document.getElementById('employer-search');
+    if (employerSearch) {
+        const employers = [...document.querySelectorAll('[data-employer]')];
+        employerSearch.addEventListener('input', () => {
+            const term = employerSearch.value.trim().toLowerCase();
+            for (const employer of employers) employer.hidden = !employer.dataset.employer.toLowerCase().includes(term);
+        });
+    }
     update();
     '''
     scan_controls = ''
@@ -342,6 +420,8 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
                 let summary = 'Ready to scan.';
                 if (state.running) {
                     summary = 'Checking employer boards…';
+                } else if (state.last_result?.no_due) {
+                    summary = 'No employer feeds are due yet.';
                 } else if (state.last_result?.skipped) {
                     summary = 'A scan or delivery is active in another Job Scout process.';
                 } else if (state.last_result) {
@@ -423,7 +503,8 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     empty_report = '' if saved_page else '<p id="empty-report">No jobs found yet. Run a scan in your VS Code terminal.</p>'
     page = f'''<header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
     <h1>{title}</h1>{subtitle}{_navigation('/saved' if saved_page else '/') if live else ''}</header>
-    {scan_controls}{_telemetry_html(telemetry) if not saved_page else ''}{summary}
+    {scan_controls}{_telemetry_html(telemetry) if not saved_page else ''}
+    {_coverage_html((telemetry or {}).get('coverage')) if not saved_page else ''}{summary}
     <div class="bar"><input type="search" aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…"><select id="min" aria-label="Minimum match score"><option value="0">All scores</option><option value="40">40+</option><option value="60">60+</option><option value="80">80+</option></select>{saved_filter}<span id="count" role="status"></span></div>
     <p id="save-message" class="subtitle" role="status"></p>
     {'<p id="application-message" class="subtitle" role="status"></p>' if live else ''}
@@ -434,7 +515,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     return _report_page(title, page, script)
 
 
-def applications_html(rows, updated=False):
+def applications_html(rows, updated=False, *, today=None, date_updated=False):
     cards = []
     for row in rows:
         options = []
@@ -447,6 +528,13 @@ def applications_html(rows, updated=False):
             availability = '<div class="meta">Posting closed or removed</div>'
         elif not row['matches_profile']:
             availability = '<div class="meta">Outside current search</div>'
+        date_form = ''
+        if today is not None:
+            date_form = f'''<form class="outcome-form" method="post" action="/applications/date">
+            <input type="hidden" name="job" value="{h(row['key'])}">
+            <label>Application date<input type="date" name="value" value="{h(row['applied_on'] or '')}"
+                max="{today.isoformat()}" required></label>
+            <button class="save" type="submit">Save application date</button></form>'''
         cards.append(f'''<article class="job">
         <div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
         <div class="meta">{h(row['location'])}</div>{availability}
@@ -454,7 +542,7 @@ def applications_html(rows, updated=False):
         <input type="hidden" name="job" value="{h(row['key'])}">
         <label>Outcome<select name="value">{''.join(options)}</select></label>
         <button class="save" type="submit">Update outcome</button></form>
-        <footer>{_posting_link(row['url'])}
+        {date_form}<footer>{_posting_link(row['url'])}
         <form method="post" action="/applications/undo">
         <input type="hidden" name="job" value="{h(row['key'])}">
         <input type="hidden" name="value" value="no">
@@ -463,10 +551,91 @@ def applications_html(rows, updated=False):
     content = '''<p>Mark a listing as applied on the internship matches page to start tracking it.</p>'''
     if cards:
         content = f'<section class="jobs">{"".join(cards)}</section>'
-    feedback = '<p class="subtitle" role="status">Outcome updated.</p>' if updated else ''
+    feedback = ''
+    if updated or date_updated:
+        message = 'Application date saved.' if date_updated else 'Outcome updated.'
+        feedback = f'<p class="subtitle" role="status">{message}</p>'
     page = f'''<header><h1>Applications</h1>
     {_navigation('/applications')}</header>{feedback}{content}'''
     return _report_page('Applications', page)
+
+
+APPLICATION_DAILY_GOAL = 10
+
+
+def _day_label(day):
+    return f'{day:%B} {day.day}, {day.year}'
+
+
+def _calendar_html(selected, today, counts):
+    first = selected.replace(day=1)
+    links = []
+    if first > date.min:
+        previous = (first - timedelta(days=1)).replace(day=1)
+        links.append(f'<a href="/activity?date={previous.isoformat()}">Previous month</a>')
+    if first < today.replace(day=1):
+        days = calendar.monthrange(first.year, first.month)[1]
+        next_month = first + timedelta(days=days)
+        links.append(f'<a href="/activity?date={next_month.isoformat()}">Next month</a>')
+    links.append('<a href="/activity">Today</a>')
+    headers = ''.join(f'<th scope="col"><abbr title="{calendar.day_name[d]}">{calendar.day_abbr[d]}</abbr></th>'
+                      for d in calendar.Calendar().iterweekdays())
+    weeks = []
+    for week in calendar.monthcalendar(first.year, first.month):
+        cells = []
+        for number in week:
+            if number == 0:
+                cells.append('<td></td>')
+                continue
+            day = first.replace(day=number)
+            if day > today:
+                cells.append(f'<td><span class="calendar-day future">{number}</span></td>')
+                continue
+            count = counts[day.isoformat()]
+            active = ' aria-current="date"' if day == selected else ''
+            goal_met = ' goal-met' if count >= APPLICATION_DAILY_GOAL else ''
+            label = f'{_day_label(day)}, {count} applied' + (' (today)' if day == today else '')
+            cells.append(f'<td><a class="calendar-day{goal_met}" href="/activity?date={day.isoformat()}"'
+                         f' aria-label="{h(label)}"{active}><b>{number}</b><small>{count}</small></a></td>')
+        weeks.append(f'<tr>{"".join(cells)}</tr>')
+    return f'''<section class="kpi activity-calendar" aria-labelledby="activity-month">
+    <div class="activity-month"><h2 id="activity-month">{first:%B %Y}</h2>
+    <nav aria-label="Calendar navigation">{"".join(links)}</nav></div>
+    <table aria-labelledby="activity-month"><thead><tr>{headers}</tr></thead>
+    <tbody>{"".join(weeks)}</tbody></table>
+    </section>'''
+
+
+def application_activity_html(rows, selected, today):
+    selected_rows = [row for row in rows if row['applied_on'] == selected.isoformat()]
+    applied = len(selected_rows)
+    goal = APPLICATION_DAILY_GOAL
+    remaining = max(0, goal - applied)
+    label = _day_label(selected)
+    if selected == today:
+        label = f'Today · {label}'
+    jobs = []
+    for row in selected_rows:
+        title = h(row['title'])
+        if valid_posting_url(row['url']):
+            title = f'<a href="{h(row["url"])}" target="_blank" rel="noopener noreferrer">{title}</a>'
+        jobs.append(f'<li>{title} <span class="meta">· {h(row["company"])}</span></li>')
+    history = f'<ul class="activity-jobs">{"".join(jobs)}</ul>' if jobs else '<p>No applications logged for this date.</p>'
+    counts = Counter(row['applied_on'] for row in rows)
+    page = f'''<header><h1>Application activity</h1>{_navigation('/activity')}</header>
+    <section class="kpi activity-summary" aria-labelledby="activity-date">
+    <h2 id="activity-date">{h(label)}</h2>
+    <div class="activity-stats">
+    <div class="kpi"><b>{applied}</b><span>Applied</span></div>
+    <div class="kpi"><b>{goal}</b><span>Daily goal</span></div>
+    <div class="kpi"><b>{remaining}</b><span>Remaining</span></div>
+    </div>
+    <progress class="activity-progress" aria-label="Daily application goal" max="{goal}" value="{min(applied, goal)}"></progress>
+    </section>
+    {_calendar_html(selected, today, counts)}
+    <section class="kpi activity-summary"><h2>Applications for {h(_day_label(selected))}</h2>{history}
+    <p class="meta">Add or correct application dates on the <a href="/applications">Applications</a> page.</p></section>'''
+    return _report_page('Application activity', page)
 
 
 def render(rows, destination, telemetry=None):

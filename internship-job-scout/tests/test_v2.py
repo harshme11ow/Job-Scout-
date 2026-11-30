@@ -29,6 +29,9 @@ from test_scout import PROFILE, SOURCE, sample
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 29, 15, tzinfo=timezone.utc)
+VERIFIED_SOURCE = {**SOURCE, "enabled": True, "verification_status": "ACTIVE_VERIFIED",
+                   "checked_at": "2026-11-29", "careers_url": "https://example.org/careers",
+                   "evidence_url": "https://example.org/careers"}
 
 
 class V2Tests(unittest.TestCase):
@@ -238,7 +241,7 @@ class V2Tests(unittest.TestCase):
     def test_process_lock_and_failed_feed_preserve_job(self):
         self.save(sample(), baseline=True)
         sources = self.root / 'sources.json'
-        sources.write_text(json.dumps([SOURCE]))
+        sources.write_text(json.dumps([VERIFIED_SOURCE]))
         argv = ['--db', str(self.path), '--sources', str(sources), 'scan']
         with pipeline_lock(self.path) as acquired:
             self.assertTrue(acquired)
@@ -299,7 +302,7 @@ class V2Tests(unittest.TestCase):
 
     def test_tick_keeps_hourly_scan_due_and_daily_digest_independent(self):
         sources = self.root / 'sources.json'
-        sources.write_text(json.dumps([SOURCE]))
+        sources.write_text(json.dumps([VERIFIED_SOURCE]))
         argv = ['--db', str(self.path), '--sources', str(sources), 'tick']
         with patch('job_scout.__main__.schedule_policy', return_value=(timedelta(hours=1), NOW.time(), timezone.utc)), \
              patch('job_scout.__main__.utc_now', return_value=NOW), \

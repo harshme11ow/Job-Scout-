@@ -6,6 +6,14 @@
   "degree": "Electrical and Electronics Engineering",
   "related_degrees": ["Electrical Engineering", "Electronics Engineering", "Computer Engineering", "Mechatronics", "Controls Engineering", "Control Systems Engineering", "Embedded Systems Engineering", "Robotics Engineering", "Engineering Physics", "Systems Engineering"],
   "class_year": "junior",
+  "allow_alternate_student_titles": true,
+  "geography": {
+    "southeast_states": ["AL", "FL", "KY", "LA", "MS", "NC", "SC", "TN", "VA", "WV", "AR"],
+    "include_nationwide": true,
+    "include_remote": true,
+    "include_unknown": true,
+    "include_international": false
+  },
   "allow_uncertain_term": true,
   "allow_uncertain_degree": true,
   "allow_relevant_description": true,

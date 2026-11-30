@@ -23,7 +23,8 @@ PROFILE = {
     'degree': 'Electrical and Electronics Engineering',
     'related_degrees': ['Electrical Engineering', 'Computer Engineering', 'Mechatronics'],
     'skills': {'pcb': 5}, 'interests': {'avionics': 4},
-    'allow_uncertain_term': False, 'allow_uncertain_degree': False
+    'allow_uncertain_term': False, 'allow_uncertain_degree': False,
+    'allow_alternate_student_titles': False, 'geography': None
 }
 SOURCE = {'provider': 'lever', 'slug': 'test-company', 'company': 'Test Company'}
 DEGREE_REQUIREMENT = "Currently pursuing a bachelor's degree in Electrical Engineering."

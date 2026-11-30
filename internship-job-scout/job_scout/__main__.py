@@ -1,6 +1,7 @@
 """CLI entry point for discovery, tracking, local reports, and opt-in notifications."""
 import argparse
 import csv
+import hashlib
 import json
 import sys
 import time
@@ -10,6 +11,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from .feeds import fetch_board
+from . import sources as source_management
 from .analysis import analyze, dashboard_analysis, usage_summary
 from .models import Job, posting_date_label, valid_posting_url
 from .notify import daily_digest, notify as dispatch_notifications, email_digest, desktop_digest, pushover_digest
@@ -64,7 +66,11 @@ def report_data(db, rows, args):
     today = utc_now().astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
     new_today = db.execute("""SELECT COUNT(*) FROM jobs WHERE is_demo=0
         AND julianday(seen_at)>=julianday(?)""", (today.isoformat(),)).fetchone()[0]
-    sources = sum(source.get('enabled', True) for source in read_json(args.sources))
+    configured = source_management.load_sources(args.sources)
+    coverage = source_management.overview(configured, source_management.health_by_source(db))
+    durations = db.execute("""SELECT finished_at, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) AS elapsed
+        FROM scan_runs ORDER BY id DESC LIMIT 10""").fetchall()
+    coverage["recent_scans"] = [dict(row) for row in durations]
     relevant = db.execute("SELECT COUNT(*) FROM jobs WHERE is_demo=0 AND active=1 AND matches_profile=1").fetchone()[0]
     deliveries = db.execute("""SELECT mode, channel, status, COUNT(*) AS count
         FROM notification_attempts GROUP BY mode,channel,status ORDER BY mode,channel,status""").fetchall()
@@ -73,7 +79,8 @@ def report_data(db, rows, args):
         "scheduled_scan": tick["next_scan_at"] if tick else None,
         "assessments": dashboard_analysis(db, rows, profile, ai, zone),
         "usage": usage_summary(db, zone, ai),
-        "last_scan": dict(last) if last else None, "today": new_today, "sources": sources,
+        "last_scan": dict(last) if last else None, "today": new_today, "sources": coverage["automatic"],
+        "coverage": coverage,
         "relevant": relevant, "deliveries": [dict(row) for row in deliveries],
     }
 
@@ -99,11 +106,12 @@ def scan_with_history(args, progress=None):
         result = _scan(args, progress)
         return result
     finally:
-        with closing(database(args)) as db, db:
-            db.execute("""INSERT INTO scan_runs(started_at,finished_at,success,boards,failed,added,changed,ai_state)
-                VALUES (?,?,?,?,?,?,?,?)""", (started.isoformat(), utc_now().isoformat(), result == 0,
-                progress['boards'], json.dumps(progress['failed']), progress['added'], progress['changed'],
-                progress['ai_state']))
+        if not progress.get("no_due"):
+            with closing(database(args)) as db, db:
+                db.execute("""INSERT INTO scan_runs(started_at,finished_at,success,boards,failed,added,changed,ai_state)
+                    VALUES (?,?,?,?,?,?,?,?)""", (started.isoformat(), utc_now().isoformat(), result == 0,
+                    progress['boards'], json.dumps(progress['failed']), progress['added'], progress['changed'],
+                    progress['ai_state']))
         if args.report:
             write_scan_report(args)
 
@@ -115,38 +123,41 @@ def write_scan_report(args):
         print(f'Dashboard updated: {outfile}')
 
 
+def configured_sources(args, profile):
+    stamp = hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()
+    return [{**source, "_profile_stamp": stamp} for source in source_management.load_sources(args.sources)]
+
+
 def _scan(args, progress):
     profile = load_profile(args)
-    if args.demo:
-        batches = [({'provider': 'demo', 'slug': 'example', 'company': 'DEMO ONLY'},
-                    [Job(**item) for item in read_json(ROOT / 'examples' / 'demo_jobs.json')])]
-    else:
-        sources = [s for s in read_json(args.sources) if s.get('enabled', True)]
-        progress['boards'] = len(sources)
-        if not sources:
-            print('No enabled boards found. Edit config/sources.json.')
-            return 2
-        print(f'Checking {len(sources)} employer career boards...')
-        batches = []
-        with ThreadPoolExecutor(max_workers=min(4, len(sources))) as pool:
-            requests = {pool.submit(fetch_board, source, lambda job: eligible(job, profile)): source
-                        for source in sources}
-            for future in as_completed(requests):
-                source = requests[future]
-                try:
-                    jobs = future.result()
-                    print(f"  ✓ {source['company']}: {len(jobs)} postings")
-                    batches.append((source, jobs))
-                except Exception as error:
-                    progress['failed'].append(source['company'])
-                    code = getattr(error, 'code', None)
-                    detail = f"HTTP {code}" if type(code) is int else type(error).__name__
-                    print(f"  ! {source['company']}: {detail}. Check the board and connection.")
-        if not batches:
-            print('All feeds failed. Existing tracked jobs are preserved.')
-            return 2
     with closing(database(args)) as db:
-        save_and_notify(args, db, profile, batches, progress)
+        if args.demo:
+            batches = [({'provider': 'demo', 'slug': 'example', 'company': 'DEMO ONLY'},
+                        source_management.FeedResult("success", [
+                            Job(**item) for item in read_json(ROOT / 'examples' / 'demo_jobs.json')
+                        ]))]
+            save_and_notify(args, db, profile, batches, progress)
+        else:
+            configured = configured_sources(args, profile)
+            if not source_management.enabled_sources(configured):
+                print('No verified boards enabled. Use the sources command to inspect coverage.')
+                return 2
+            health = source_management.health_by_source(db)
+            due = source_management.due_sources(configured, health, getattr(args, "due_only", False))
+            progress['boards'] = len(due)
+            if not due:
+                print('No sources are eligible for a scan yet.')
+                progress['no_due'] = True
+                return 0
+            print(f'Checking {len(due)} verified employer career boards...')
+            with ThreadPoolExecutor(max_workers=source_management.WORKERS) as pool:
+                tasks = {pool.submit(source_management.probe, s, lambda job: eligible(job, profile),
+                                     health.get(source_management.source_id(s)), fetch_board): s for s in due}
+                batches = ((tasks[future], future.result()) for future in as_completed(tasks))
+                save_and_notify(args, db, profile, batches, progress)
+            if not progress.get("completed_boards", 0) and not progress.get("added", 0):
+                print('No complete snapshots. Existing tracked jobs are preserved.')
+                return 2
     if args.demo and args.report:
         write_scan_report(args)
     return 0
@@ -155,12 +166,26 @@ def _scan(args, progress):
 def save_and_notify(args, db, profile, batches, progress):
     total = {'added': 0, 'changed': 0, 'existing': 0, 'filtered': 0, 'duplicates': 0}
     baselines = 0
-    for source, jobs in batches:
-        counts, first = save_board(db, source, jobs, profile, eligible, score,
-                                   baseline_alerts=args.alert_on_first_scan)
-        baselines += int(first)
-        for k, count in counts.items():
-            total[k] += count
+    completed = 0
+    for source, result in batches:
+        counts = {}
+        if result.state in ("success", "empty", "partial"):
+            counts, first = save_board(db, source, result.jobs, profile, eligible, score,
+                                       baseline_alerts=args.alert_on_first_scan,
+                                       complete=result.state != "partial",
+                                       rolling=result.category in source_management.ROLLING_FEEDS)
+            baselines += int(first)
+            for k, count in counts.items():
+                total[k] += count
+        if not args.demo:
+            source_management.record_health(db, source, result, counts, now=utc_now())
+        if source_management.usable_snapshot(result):
+            completed += 1
+        else:
+            progress['failed'].append(source['company'])
+        print(f"  {source['company']}: {result.state} ({result.category or 'OK'}, {result.elapsed_ms} ms)"
+              + (f" HTTP {result.http_code}" if result.http_code else ""))
+    progress["completed_boards"] = completed
     print('\nScan: ' + ' | '.join(f'{k} {v}' for k, v in total.items()))
     if baselines and not args.alert_on_first_scan and not args.demo:
         print(f'Baseline established for {baselines} board(s) without a V2 baseline. '
@@ -224,7 +249,9 @@ def do_show(args):
 
 def do_status(args):
     try:
-        update_status(database(args), args.job_id, args.value)
+        day = utc_now().astimezone(report_zone(args)).date() if args.value == 'applied' else None
+        with closing(database(args)) as db:
+            update_status(db, args.job_id, args.value, applied_on=day)
         print('Saved status: ' + args.value)
         return 0
     except KeyError:
@@ -261,6 +288,7 @@ def do_live_dashboard(args):
     scan_args = argparse.Namespace(**vars(args))
     scan_args.demo = scan_args.notify = scan_args.alert_on_first_scan = False
     scan_args.report = False
+    scan_args.due_only = True
 
     def run_scan(progress):
         return do_scan(scan_args, progress)
@@ -275,7 +303,7 @@ def do_live_dashboard(args):
     with closing(database(args)) as db:
         last_refresh = db.execute("SELECT MAX(scanned_at) FROM boards WHERE provider <> 'demo'").fetchone()[0]
     return serve_dashboard(render_page, run_scan, last_refresh, args.port,
-                           args.every_minutes, args.open, args.db)
+                           args.every_minutes, args.open, args.db, report_zone(args))
 
 
 def do_export(args):
@@ -321,7 +349,7 @@ def do_test_notification(args):
 
 def _scan_options(args):
     return argparse.Namespace(**{**vars(args), "demo": False, "alert_on_first_scan": False,
-                                 "notify": True, "report": True, "output": DATA / "dashboard.html"})
+                                 "notify": True, "report": True, "due_only": True, "output": DATA / "dashboard.html"})
 
 
 def digest_for_time(args, db, clock, zone, preview=False):
@@ -347,15 +375,20 @@ def do_tick(args, interval_override=None):
     with pipeline_lock(args.db) as acquired:
         if not acquired:
             return 0
+        configured = configured_sources(args, load_profile(args))
         with closing(database(args)) as db:
             next_scan = scheduled_scan_at(db, interval)
+            feed_due = source_management.next_source_scan(configured, source_management.health_by_source(db), utc_now())
+            if next_scan and feed_due > next_scan:
+                next_scan = feed_due
         result = 0
         ran_scan = next_scan is None or utc_now() >= next_scan
         options = _scan_options(args)
         if ran_scan:
             result = scan_with_history(argparse.Namespace(**{**vars(options), "report": False}))
         with closing(database(args)) as db:
-            next_due = scheduled_scan_at(db, interval) or utc_now()
+            next_due = max(scheduled_scan_at(db, interval) or utc_now(),
+                           source_management.next_source_scan(configured, source_management.health_by_source(db), utc_now()))
             with db:
                 db.execute("""INSERT INTO schedule_state(id,ticked_at,next_scan_at) VALUES (1,?,?)
                     ON CONFLICT(id) DO UPDATE SET ticked_at=excluded.ticked_at,next_scan_at=excluded.next_scan_at""",
@@ -434,6 +467,7 @@ def main(argv=None):
     p.add_argument('--report', action='store_true', help='Refresh local dashboard')
     p.add_argument('--alert-on-first-scan', action='store_true', help='Notify about baseline jobs too')
     p.add_argument('--demo', action='store_true', help='Offline fabricated job examples only')
+    p.add_argument('--due-only', action='store_true', help='Check sources whose individual scan interval has elapsed')
     p.add_argument('--output', type=Path, default=DATA / 'dashboard.html', help='Report path with --report')
     p.set_defaults(fn=do_scan)
 
@@ -489,6 +523,11 @@ def main(argv=None):
     p = sub.add_parser('analyze', help='Opt in to a bounded assessment backfill')
     p.add_argument('--backfill', required=True, type=int, choices=range(1, 101), metavar='1-100')
     p.set_defaults(fn=do_backfill)
+
+    p = sub.add_parser('sources', help='Validate and inspect the employer watchlist')
+    p.add_argument('source_action', choices=('list','validate','test','failed','enable','disable','verify','report'))
+    p.add_argument('source_id', nargs='?', help='Source ID from sources list; omit for all enabled tests')
+    p.set_defaults(fn=source_management.command)
 
     args = parser.parse_args(argv)
     try:

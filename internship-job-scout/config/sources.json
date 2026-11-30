@@ -1,16 +1,3461 @@
 [
-  {"provider":"lever","slug":"hermeus","company":"Hermeus","enabled":true},
-  {"provider":"greenhouse","slug":"vardaspace","company":"Varda Space Industries","enabled":true},
-  {"provider":"greenhouse","slug":"amca","company":"AMCA","enabled":true},
-  {"provider":"greenhouse","slug":"astronicscorporation","company":"Astronics","enabled":true},
-  {"provider":"greenhouse","slug":"astranis","company":"Astranis","enabled":true},
-  {"provider":"ashby","slug":"shield","company":"Shield AI","enabled":true},
-  {"provider":"ashby","slug":"Antares","company":"Antares","enabled":true},
-  {"provider":"ashby","slug":"persona.ai","company":"Persona AI","enabled":true},
-  {"provider":"ashby","slug":"allen-control-systems","company":"Allen Control Systems","enabled":true},
-  {"provider":"ashby","slug":"Astro-Mechanica","company":"Astro Mechanica","enabled":true},
-  {"provider":"ashby","slug":"NorthwoodSpace","company":"Northwood Space","enabled":true},
-  {"provider":"ashby","slug":"forgeatomics","company":"Forge Atomics","enabled":true},
-  {"provider":"ashby","slug":"rivianvw.tech","company":"Rivian + Volkswagen Group Technologies","enabled":true},
-  {"provider":"ashby","slug":"cyvl","company":"Cyvl","enabled":true}
+  {
+    "id": "lockheed-martin",
+    "company": "Lockheed Martin",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.lockheedmartin.com/en-us/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Explore job alerts from the official Careers site.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "rtx",
+    "company": "RTX",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://careers.rtx.com/global/en",
+    "platform": "Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "northrop-grumman",
+    "company": "Northrop Grumman",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.northropgrumman.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Check the official site's Talent Community.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "boeing",
+    "company": "Boeing",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://jobs.boeing.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Use the Boeing Talent Community or career-site alerts.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "l3harris",
+    "company": "L3Harris",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://careers.l3harris.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "general-dynamics",
+    "company": "General Dynamics",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.gd.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "bae-systems",
+    "company": "BAE Systems",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://jobs.baesystems.com/global/en",
+    "platform": "Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "spacex",
+    "company": "SpaceX",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.spacex.com/careers/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (2892 listings, 9642 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "spacex",
+    "evidence_url": "https://boards.greenhouse.io/spacex",
+    "scan_interval_minutes": 60,
+    "summary_first": true,
+    "max_details": 65,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "blue-origin",
+    "company": "Blue Origin",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.blueorigin.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (429)."
+  },
+  {
+    "id": "rocket-lab",
+    "company": "Rocket Lab",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.rocketlabusa.com/careers/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (555 listings, 2588 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "rocketlab",
+    "evidence_url": "https://job-boards.greenhouse.io/rocketlab",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "sierra-space",
+    "company": "Sierra Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.sierraspace.com/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "firefly-aerospace",
+    "company": "Firefly Aerospace",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://fireflyspace.com/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "astranis",
+    "company": "Astranis",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.astranis.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (163 listings, 1360 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "astranis",
+    "evidence_url": "https://boards.greenhouse.io/astranis",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "anduril",
+    "company": "Anduril",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.anduril.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (2598 listings, 16301 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "andurilindustries",
+    "evidence_url": "https://job-boards.greenhouse.io/andurilindustries/jobs/5148101007",
+    "scan_interval_minutes": 60,
+    "summary_first": true,
+    "max_details": 65,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "gulfstream",
+    "company": "Gulfstream",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://careers.gulfstream.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "honeywell",
+    "company": "Honeywell",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://careers.honeywell.com/",
+    "platform": "Oracle Recruiting, Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "garmin",
+    "company": "Garmin",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://careers.garmin.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "terran-orbital",
+    "company": "Terran Orbital",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://terranorbital.com/careers/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (21 listings, 267 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "terranorbitalcorporation",
+    "evidence_url": "https://job-boards.greenhouse.io/terranorbitalcorporation",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "redwire",
+    "company": "Redwire",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://redwirespace.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "vantor-formerly-maxar-intelligence",
+    "company": "Vantor (formerly Maxar Intelligence)",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://vantor.com/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "lanteris-space-systems-formerly-maxar-space-systems",
+    "company": "Lanteris Space Systems (formerly Maxar Space Systems)",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.lanteris.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "varda-space-industries",
+    "company": "Varda Space Industries",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.varda.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (135 listings, 1256 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "vardaspace",
+    "evidence_url": "https://job-boards.greenhouse.io/vardaspace",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "astronics",
+    "company": "Astronics",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.astronics.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (88 listings, 575 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "astronicscorporation",
+    "evidence_url": "https://job-boards.greenhouse.io/astronicscorporation",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "amca",
+    "company": "AMCA",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.amca.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (49 listings, 1178 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "amca",
+    "evidence_url": "https://job-boards.greenhouse.io/amca",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "shield-ai",
+    "company": "Shield AI",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://shield.ai/careers/",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (686 listings, 810 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "shield",
+    "evidence_url": "https://jobs.ashbyhq.com/shield",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "astro-mechanica",
+    "company": "Astro Mechanica",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://jobs.ashbyhq.com/Astro-Mechanica",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (42 listings, 153 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "Astro-Mechanica",
+    "evidence_url": "https://jobs.ashbyhq.com/Astro-Mechanica",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "northwood-space",
+    "company": "Northwood Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.northwoodspace.io/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (64 listings, 253 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "NorthwoodSpace",
+    "evidence_url": "https://jobs.ashbyhq.com/NorthwoodSpace",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "allen-control-systems",
+    "company": "Allen Control Systems",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://jobs.ashbyhq.com/allen-control-systems",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (19 listings, 679 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "allen-control-systems",
+    "evidence_url": "https://jobs.ashbyhq.com/allen-control-systems",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "saronic",
+    "company": "Saronic",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.saronic.com/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (312 listings, 401 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "saronic",
+    "evidence_url": "https://jobs.ashbyhq.com/saronic",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "impulse-space",
+    "company": "Impulse Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.impulsespace.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "relativity-space",
+    "company": "Relativity Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.relativityspace.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (405 listings, 2226 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "relativity",
+    "evidence_url": "https://job-boards.greenhouse.io/relativity",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "stoke-space",
+    "company": "Stoke Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.stokespace.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "muon-space",
+    "company": "Muon Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.muonspace.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (129 listings, 985 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "muonspace",
+    "evidence_url": "https://job-boards.greenhouse.io/muonspace",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "capella-space",
+    "company": "Capella Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.capellaspace.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "planet-labs",
+    "company": "Planet Labs",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://job-boards.greenhouse.io/planetlabs",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (98 listings, 1614 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "planetlabs",
+    "evidence_url": "https://job-boards.greenhouse.io/planetlabs",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "axiom-space",
+    "company": "Axiom Space",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.axiomspace.com/careers",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "nasa",
+    "company": "NASA",
+    "industry": "Aerospace and defense",
+    "priority": "A",
+    "careers_url": "https://www.nasa.gov/careers/pathways/",
+    "platform": "USAJOBS",
+    "enabled": false,
+    "verification_status": "REQUIRES_CREDENTIALS",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "Nationwide U.S."
+    ],
+    "alerts": "Follow the Pathways page and set USAJOBS alerts using your own account.",
+    "access": "Federal Search API requires an authorized USAJOBS API key and the registration email.",
+    "notes": "NASA Pathways office verified. The credentialed integration was not live-tested.",
+    "provider": "usajobs",
+    "slug": "NN",
+    "evidence_url": "https://developer.usajobs.gov/guides/authentication",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://developer.usajobs.gov/guides/authentication"
+  },
+  {
+    "id": "texas-instruments",
+    "company": "Texas Instruments",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.ti.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "nvidia",
+    "company": "NVIDIA",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.nvidia.com/en-us/about-nvidia/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "amd",
+    "company": "AMD",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.amd.com/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "intel",
+    "company": "Intel",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://jobs.intel.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "qualcomm",
+    "company": "Qualcomm",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.qualcomm.com/company/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "analog-devices",
+    "company": "Analog Devices",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.analog.com/en/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (TimeoutError)."
+  },
+  {
+    "id": "broadcom",
+    "company": "Broadcom",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.broadcom.com/company/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "microchip-technology",
+    "company": "Microchip Technology",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.microchip.com/en-us/about/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "onsemi",
+    "company": "onsemi",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.onsemi.com/company/careers",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "infineon",
+    "company": "Infineon",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.infineon.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "nxp",
+    "company": "NXP",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.nxp.com/company/about-nxp/careers:CAREERS",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "stmicroelectronics",
+    "company": "STMicroelectronics",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.st.com/content/st_com/en/about/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "micron",
+    "company": "Micron",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.micron.com/about/careers",
+    "platform": "Eightfold",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Use the official careers portal. A dedicated Atlanta careers page is available.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official replacement or branded careers page corroborated from employer/provider search results.",
+    "evidence_url": "https://www.micron.com/about/careers/atlanta"
+  },
+  {
+    "id": "marvell",
+    "company": "Marvell",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.marvell.com/company/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "arm",
+    "company": "Arm",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.arm.com/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "globalfoundries",
+    "company": "GlobalFoundries",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://gf.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "applied-materials",
+    "company": "Applied Materials",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.appliedmaterials.com/us/en/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "lam-research",
+    "company": "Lam Research",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.lamresearch.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "kla",
+    "company": "KLA",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.kla.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "keysight-technologies",
+    "company": "Keysight Technologies",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://jobs.keysight.com/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "western-digital",
+    "company": "Western Digital",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.smartrecruiters.com/WesternDigital",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (80 listings, 4494 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "WesternDigital",
+    "evidence_url": "https://jobs.smartrecruiters.com/WesternDigital/744000140949875-summer-2027-intern-hardware-engineering",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "renesas-electronics",
+    "company": "Renesas Electronics",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://jobs.smartrecruiters.com/RenesasElectronics",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (206 listings, 1203 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "RenesasElectronics",
+    "evidence_url": "https://jobs.smartrecruiters.com/RenesasElectronics/744000157896855-digital-design-electrical-engineer-intern",
+    "scan_interval_minutes": 60,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "arista-networks",
+    "company": "Arista Networks",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.arista.com/en/careers",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (108 listings, 4906 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "aristanetworks",
+    "evidence_url": "https://jobs.smartrecruiters.com/aristanetworks",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "sandisk",
+    "company": "Sandisk",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://jobs.smartrecruiters.com/Sandisk",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (0 listings, 1061 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "Sandisk",
+    "evidence_url": "https://jobs.smartrecruiters.com/Sandisk/744000134934899-technician-engineering",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "solidigm",
+    "company": "Solidigm",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.solidigm.com/who-we-are/careers-page/job-listings.html",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (41 listings, 5440 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "solidigm",
+    "evidence_url": "https://jobs.smartrecruiters.com/solidigm",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "synopsys",
+    "company": "Synopsys",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.synopsys.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "cadence-design-systems",
+    "company": "Cadence Design Systems",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.cadence.com/en_US/home/company/careers.html",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "skyworks-solutions",
+    "company": "Skyworks Solutions",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://careers.skyworksinc.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "qorvo",
+    "company": "Qorvo",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.qorvo.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (429)."
+  },
+  {
+    "id": "cirrus-logic",
+    "company": "Cirrus Logic",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.cirrus.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "lattice-semiconductor",
+    "company": "Lattice Semiconductor",
+    "industry": "Semiconductor and computing hardware",
+    "priority": "B",
+    "careers_url": "https://www.latticesemi.com/en/About/Careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "tesla",
+    "company": "Tesla",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.tesla.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "rivian",
+    "company": "Rivian",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://careers.rivian.com/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "rivian-and-volkswagen-group-technologies",
+    "company": "Rivian + Volkswagen Group Technologies",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://rivianvw.tech/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (173 listings, 177 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "rivianvw.tech",
+    "evidence_url": "https://jobs.ashbyhq.com/rivianvw.tech",
+    "scan_interval_minutes": 180,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "lucid-motors",
+    "company": "Lucid Motors",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://lucidmotors.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (518 listings, 1821 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "lucidmotors",
+    "evidence_url": "https://job-boards.greenhouse.io/lucidmotors",
+    "scan_interval_minutes": 180,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "ford",
+    "company": "Ford",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.careers.ford.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "general-motors",
+    "company": "General Motors",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://search-careers.gm.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "toyota",
+    "company": "Toyota",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://careers.toyota.com/us/en",
+    "platform": "Workday, Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "honda",
+    "company": "Honda",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://careers.honda.com/",
+    "platform": "Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "hyundai-motor-group",
+    "company": "Hyundai Motor Group",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://careers.hmgma.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "kia",
+    "company": "Kia",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.kiageorgia.com/employment/",
+    "platform": "Unknown",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "bosch",
+    "company": "Bosch",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.bosch.us/careers/",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (337 listings, 13198 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "BoschGroup",
+    "evidence_url": "https://jobs.smartrecruiters.com/BoschGroup",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "continental",
+    "company": "Continental",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.continental.com/en/career/",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (97 listings, 3632 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "Continental",
+    "evidence_url": "https://jobs.smartrecruiters.com/Continental",
+    "scan_interval_minutes": 180,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "aptiv",
+    "company": "Aptiv",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.aptiv.com/en/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "denso",
+    "company": "DENSO",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.denso.com/us-ca/en/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "borgwarner",
+    "company": "BorgWarner",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.borgwarner.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "zf",
+    "company": "ZF",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://jobs.zf.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "valeo",
+    "company": "Valeo",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.valeo.com/en/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "porsche",
+    "company": "Porsche",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://jobs.porsche.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "mercedes-benz",
+    "company": "Mercedes-Benz",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://group.mercedes-benz.com/careers/",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "bmw-group",
+    "company": "BMW Group",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://www.bmwgroup.jobs/us/en.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (TimeoutError)."
+  },
+  {
+    "id": "zoox",
+    "company": "Zoox",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://zoox.com/careers",
+    "platform": "Lever",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (246 listings, 973 ms). Counts include all roles in the configured feed scope.",
+    "provider": "lever",
+    "slug": "zoox",
+    "evidence_url": "https://jobs.lever.co/zoox",
+    "scan_interval_minutes": 180,
+    "provider_docs": "https://github.com/lever/postings-api"
+  },
+  {
+    "id": "aurora-innovation",
+    "company": "Aurora Innovation",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://aurora.tech/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (82 listings, 111 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "aurora-operations-inc",
+    "evidence_url": "https://jobs.ashbyhq.com/aurora-operations-inc/f1c72f1c-8270-4526-a642-fcb61a4b4d26/",
+    "scan_interval_minutes": 180,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "waymo",
+    "company": "Waymo",
+    "industry": "Automotive and EV",
+    "priority": "C",
+    "careers_url": "https://waymo.com/careers/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (352 listings, 443 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "waymo",
+    "evidence_url": "https://job-boards.greenhouse.io/waymo",
+    "scan_interval_minutes": 180,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "siemens",
+    "company": "Siemens",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.siemens.com/global/en/company/jobs.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "schneider-electric",
+    "company": "Schneider Electric",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.se.com/ww/en/about-us/careers/overview.jsp",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "eaton",
+    "company": "Eaton",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.eaton.com/us/en-us/company/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "ge-vernova",
+    "company": "GE Vernova",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://careers.gevernova.com/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "abb",
+    "company": "ABB",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://careers.abb/global/en",
+    "platform": "Phenom",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "emerson",
+    "company": "Emerson",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.emerson.com/en-us/careers",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "rockwell-automation",
+    "company": "Rockwell Automation",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.rockwellautomation.com/en-us/company/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "mitsubishi-electric",
+    "company": "Mitsubishi Electric",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://us.mitsubishielectric.com/en/about/career/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "hitachi-energy",
+    "company": "Hitachi Energy",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.hitachienergy.com/careers",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "vertiv",
+    "company": "Vertiv",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.vertiv.com/en-us/about/careers/",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "delta-electronics",
+    "company": "Delta Electronics",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.delta-americas.com/en-US/Careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "caterpillar",
+    "company": "Caterpillar",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://careers.caterpillar.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "cummins",
+    "company": "Cummins",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.cummins.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "southern-company-including-georgia-power",
+    "company": "Southern Company (including Georgia Power)",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://southerncompany.jobs/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "duke-energy",
+    "company": "Duke Energy",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.duke-energy.com/our-company/careers",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S.",
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "antares",
+    "company": "Antares",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://jobs.ashbyhq.com/Antares",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (84 listings, 120 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "Antares",
+    "evidence_url": "https://jobs.ashbyhq.com/Antares",
+    "scan_interval_minutes": 240,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "forge-atomics",
+    "company": "Forge Atomics",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.forgeatomics.com/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (13 listings, 295 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "forgeatomics",
+    "evidence_url": "https://jobs.ashbyhq.com/forgeatomics",
+    "scan_interval_minutes": 240,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "mission-critical-group",
+    "company": "Mission Critical Group",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://jobs.smartrecruiters.com/MissionCriticalGroup",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (103 listings, 8001 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "MissionCriticalGroup",
+    "evidence_url": "https://jobs.smartrecruiters.com/MissionCriticalGroup",
+    "scan_interval_minutes": 240,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "commonwealth-fusion-systems",
+    "company": "Commonwealth Fusion Systems",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://cfs.energy/careers/",
+    "platform": "Lever",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (136 listings, 1122 ms). Counts include all roles in the configured feed scope.",
+    "provider": "lever",
+    "slug": "cfsenergy",
+    "evidence_url": "https://jobs.lever.co/cfsenergy",
+    "scan_interval_minutes": 240,
+    "provider_docs": "https://github.com/lever/postings-api"
+  },
+  {
+    "id": "redwood-materials",
+    "company": "Redwood Materials",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "careers_url": "https://www.redwoodmaterials.com/join/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (88 listings, 249 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "redwoodmaterials",
+    "evidence_url": "https://job-boards.greenhouse.io/redwoodmaterials",
+    "scan_interval_minutes": 240,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "aecom",
+    "company": "AECOM",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://aecom.com/careers/",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (1861 listings, 34265 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "AECOM2",
+    "evidence_url": "https://jobs.smartrecruiters.com/AECOM2/744000158577089-electrical-engineering-intern",
+    "scan_interval_minutes": 60,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "ssoe-group",
+    "company": "SSOE Group",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.ssoe.com/careers/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "jacobs",
+    "company": "Jacobs",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://careers.jacobs.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (202)."
+  },
+  {
+    "id": "burns-mcdonnell",
+    "company": "Burns & McDonnell",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.burnsmcd.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "hdr",
+    "company": "HDR",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.hdrinc.com/careers",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "wsp",
+    "company": "WSP",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.wsp.com/en-us/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "black-veatch",
+    "company": "Black & Veatch",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://careers.bv.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "stantec",
+    "company": "Stantec",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.stantec.com/en/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "arup",
+    "company": "Arup",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.arup.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "kimley-horn",
+    "company": "Kimley-Horn",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.kimley-horn.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "salas-o-brien",
+    "company": "Salas O'Brien",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://salasobrien.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "exp",
+    "company": "EXP",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.exp.com/careers/",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "hntb",
+    "company": "HNTB",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.hntb.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "crb",
+    "company": "CRB",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.crbgroup.com/careers",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (219 listings, 18098 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "CRB",
+    "evidence_url": "https://jobs.smartrecruiters.com/CRB",
+    "scan_interval_minutes": 240,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "sgs",
+    "company": "SGS",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://jobs.smartrecruiters.com/SGS",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (360 listings, 3955 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "SGS",
+    "evidence_url": "https://jobs.smartrecruiters.com/SGS",
+    "scan_interval_minutes": 240,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "ulteig",
+    "company": "Ulteig",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://ulteig.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "national-renewable-energy-laboratory",
+    "company": "National Renewable Energy Laboratory",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "careers_url": "https://www.nrel.gov/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "boston-dynamics",
+    "company": "Boston Dynamics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://bostondynamics.com/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "fanuc-america",
+    "company": "FANUC America",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.fanucamerica.com/about-us/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "kuka",
+    "company": "KUKA",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.kuka.com/en-us/company/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "amazon-including-amazon-robotics",
+    "company": "Amazon (including Amazon Robotics)",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.amazon.jobs/en/teams/amazon-robotics",
+    "platform": "Amazon Careers",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official replacement or branded careers page corroborated from employer/provider search results."
+  },
+  {
+    "id": "skydio",
+    "company": "Skydio",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.skydio.com/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (186 listings, 162 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "skydio",
+    "evidence_url": "https://jobs.ashbyhq.com/skydio/d39c46ce-a4e9-45d2-99bf-17e3b7dac34b",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "zipline",
+    "company": "Zipline",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.flyzipline.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page verified. Investigated tenant returned HTTP 404; use the company page."
+  },
+  {
+    "id": "figure",
+    "company": "Figure",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.figure.ai/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (101 listings, 171 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "figureai",
+    "evidence_url": "https://job-boards.greenhouse.io/figureai",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "agility-robotics",
+    "company": "Agility Robotics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.agilityrobotics.com/careers",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (71 listings, 323 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "agilityrobotics",
+    "evidence_url": "https://job-boards.greenhouse.io/agilityrobotics",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "formlabs",
+    "company": "Formlabs",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://careers.formlabs.com/",
+    "platform": "Greenhouse",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (283 listings, 389 ms). Counts include all roles in the configured feed scope.",
+    "provider": "greenhouse",
+    "slug": "formlabs",
+    "evidence_url": "https://job-boards.greenhouse.io/formlabs",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.greenhouse.io/job-board.html"
+  },
+  {
+    "id": "irobot",
+    "company": "iRobot",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.irobot.com/en_US/careers.html",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (404)."
+  },
+  {
+    "id": "dji",
+    "company": "DJI",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://we.dji.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "te-connectivity",
+    "company": "TE Connectivity",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://careers.te.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "molex",
+    "company": "Molex",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.molex.com/en-us/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (TimeoutError)."
+  },
+  {
+    "id": "amphenol",
+    "company": "Amphenol",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://amphenol.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "BLOCKED_OR_RESTRICTED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (403)."
+  },
+  {
+    "id": "jabil",
+    "company": "Jabil",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://careers.jabil.com/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "flex",
+    "company": "Flex",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://flex.com/careers",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "persona-ai",
+    "company": "Persona AI",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/persona.ai",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (23 listings, 106 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "persona.ai",
+    "evidence_url": "https://jobs.ashbyhq.com/persona.ai",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "cyvl",
+    "company": "Cyvl",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.cyvl.ai/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (4 listings, 191 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "cyvl",
+    "evidence_url": "https://jobs.ashbyhq.com/cyvl",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "trio-mobil",
+    "company": "Trio Mobil",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://triomobil.recruitee.com",
+    "platform": "Recruitee XML",
+    "enabled": false,
+    "verification_status": "FAILED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only. Disabled pending a complete live check.",
+    "notes": "Automated check failure: unavailable. Official careers link remains available.",
+    "provider": "recruitee",
+    "slug": "triomobil",
+    "evidence_url": "https://triomobil.recruitee.com/o/long-term-hardware-rd-intern",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://support.recruitee.com/en/articles/8206006-faq-data-export"
+  },
+  {
+    "id": "intuitive",
+    "company": "Intuitive",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://careers.intuitive.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "serve-robotics",
+    "company": "Serve Robotics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.serverobotics.com/careers",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (13 listings, 80 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "serverobotics",
+    "evidence_url": "https://jobs.ashbyhq.com/serverobotics",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "symbotic",
+    "company": "Symbotic",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://www.symbotic.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "hermeus",
+    "company": "Hermeus",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.hermeus.com/careers",
+    "platform": "Lever",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (80 listings, 1312 ms). Counts include all roles in the configured feed scope.",
+    "provider": "lever",
+    "slug": "hermeus",
+    "evidence_url": "https://jobs.lever.co/hermeus/b7babdb5-64ee-49ad-a193-918d6a31c462",
+    "scan_interval_minutes": 60,
+    "provider_docs": "https://github.com/lever/postings-api"
+  },
+  {
+    "id": "georgia-tech-research-institute",
+    "company": "Georgia Tech Research Institute",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.gtri.gatech.edu/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "university-of-georgia",
+    "company": "University of Georgia",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.ugajobsearch.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "flock-safety",
+    "company": "Flock Safety",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.flocksafety.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page verified. Investigated tenant returned HTTP 404; use the company page."
+  },
+  {
+    "id": "agco",
+    "company": "AGCO",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://careers.agcocorp.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "southwire",
+    "company": "Southwire",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://careers.southwire.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "ge-appliances",
+    "company": "GE Appliances",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://careers.geappliances.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "acuity",
+    "company": "Acuity",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://careers.acuityinc.com/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "rheem",
+    "company": "Rheem",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.rheem.com/about/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "UNVERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official page check pending or unavailable (URLError)."
+  },
+  {
+    "id": "yamaha-motor-corporation-usa",
+    "company": "Yamaha Motor Corporation USA",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://yamaha-motor.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "ykk-ap-america",
+    "company": "YKK AP America",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.ykkap.com/commercial/company/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "georgia-system-operations-corporation",
+    "company": "Georgia System Operations Corporation",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.gasoc.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "oglethorpe-power",
+    "company": "Oglethorpe Power",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://opc.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "electric-power-research-institute",
+    "company": "Electric Power Research Institute",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.epri.com/careers",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "oak-ridge-national-laboratory",
+    "company": "Oak Ridge National Laboratory",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://jobs.ornl.gov/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "savannah-river-national-laboratory",
+    "company": "Savannah River National Laboratory",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.srnl.gov/careers/",
+    "platform": "Oracle Recruiting",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "milliken",
+    "company": "Milliken",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://careers.milliken.com/",
+    "platform": "SAP SuccessFactors",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "s-me",
+    "company": "S&ME",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.smeinc.com/careers/",
+    "platform": "Unidentified / employer portal",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "sargent-lundy",
+    "company": "Sargent & Lundy",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.sargentlundy.com/careers/",
+    "platform": "iCIMS",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "tmeic",
+    "company": "TMEIC",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.tmeic.com/careers",
+    "platform": "Workable",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "woodward",
+    "company": "Woodward",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://www.woodward.com/careers/",
+    "platform": "Workday",
+    "enabled": false,
+    "verification_status": "VERIFIED_MANUAL",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Official careers page for manual review. No authorized recurring feed confirmed.",
+    "notes": "Official public careers page returned HTTP 200."
+  },
+  {
+    "id": "keenfinity",
+    "company": "Keenfinity",
+    "industry": "Georgia and regional engineering",
+    "priority": "G",
+    "careers_url": "https://jobs.smartrecruiters.com/Keenfinity",
+    "platform": "SmartRecruiters",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Southeast U.S. target; check each posting"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (58 listings, 2786 ms). Counts include all roles in the configured feed scope.",
+    "provider": "smartrecruiters",
+    "slug": "Keenfinity",
+    "evidence_url": "https://jobs.smartrecruiters.com/Keenfinity",
+    "scan_interval_minutes": 60,
+    "country_filter": "us",
+    "max_pages": 30,
+    "max_details": 75,
+    "request_spacing_seconds": 0.35,
+    "provider_docs": "https://developers.smartrecruiters.com/docs/endpoints"
+  },
+  {
+    "id": "scioteq",
+    "company": "ScioTeq",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://scioteq.recruitee.com/",
+    "platform": "Recruitee XML",
+    "enabled": false,
+    "verification_status": "FAILED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only. Disabled pending a complete live check.",
+    "notes": "Automated check failure: unavailable. Official careers link remains available.",
+    "provider": "recruitee",
+    "slug": "scioteq",
+    "evidence_url": "https://scioteq.recruitee.com/",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://support.recruitee.com/en/articles/8206006-faq-data-export"
+  },
+  {
+    "id": "aetherflux",
+    "company": "Aetherflux",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://aetherflux.recruitee.com/",
+    "platform": "Recruitee XML",
+    "enabled": false,
+    "verification_status": "FAILED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only. Disabled pending a complete live check.",
+    "notes": "Automated check failure: unavailable. Official careers link remains available.",
+    "provider": "recruitee",
+    "slug": "aetherflux",
+    "evidence_url": "https://aetherflux.recruitee.com/o/electrical-engineer-1",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://support.recruitee.com/en/articles/8206006-faq-data-export"
+  },
+  {
+    "id": "rocsys",
+    "company": "Rocsys",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://rocsys.recruitee.com/",
+    "platform": "Recruitee XML",
+    "enabled": false,
+    "verification_status": "FAILED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only. Disabled pending a complete live check.",
+    "notes": "Automated check failure: unavailable. Official careers link remains available.",
+    "provider": "recruitee",
+    "slug": "rocsys",
+    "evidence_url": "https://rocsys.recruitee.com/o/field-system-engineer-usa",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://support.recruitee.com/en/articles/8206006-faq-data-export"
+  },
+  {
+    "id": "technica-engineering",
+    "company": "Technica Engineering",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://technicaengineeringgmbh.recruitee.com/",
+    "platform": "Recruitee XML",
+    "enabled": false,
+    "verification_status": "FAILED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only. Disabled pending a complete live check.",
+    "notes": "Automated check failure: unavailable. Official careers link remains available.",
+    "provider": "recruitee",
+    "slug": "technicaengineeringgmbh",
+    "evidence_url": "https://technicaengineeringgmbh.recruitee.com/o/test-engineer-automotive-digital-key-mountain-view-ca/c/new",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://support.recruitee.com/en/articles/8206006-faq-data-export"
+  },
+  {
+    "id": "bedrock-robotics",
+    "company": "Bedrock Robotics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/bedrock-robotics",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (63 listings, 101 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "bedrock-robotics",
+    "evidence_url": "https://jobs.ashbyhq.com/bedrock-robotics/949feb1b-c60f-43c5-94de-7dd9cd70ba4a",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "general-astronautics",
+    "company": "General Astronautics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/generalastronautics",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "Georgia",
+      "Southeast U.S."
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (3 listings, 217 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "generalastronautics",
+    "evidence_url": "https://jobs.ashbyhq.com/generalastronautics/eddaec0b-034d-45d7-834c-a25fa22fd9ee",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "applied-intuition",
+    "company": "Applied Intuition",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/Applied",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (330 listings, 478 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "Applied",
+    "evidence_url": "https://jobs.ashbyhq.com/Applied/5bb0567a-8d07-4cc6-be7c-c06b31361883",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "hadrian",
+    "company": "Hadrian",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/hadrian-automation",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (187 listings, 152 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "hadrian-automation",
+    "evidence_url": "https://jobs.ashbyhq.com/hadrian-automation/02e33109-08c5-4db7-8881-67294c172584/",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  },
+  {
+    "id": "reliable-robotics",
+    "company": "Reliable Robotics",
+    "industry": "Robotics, electronics and emerging technology",
+    "priority": "F",
+    "careers_url": "https://jobs.ashbyhq.com/reliable-robotics",
+    "platform": "Ashby",
+    "enabled": true,
+    "verification_status": "ACTIVE_VERIFIED",
+    "checked_at": "2026-11-29",
+    "regions": [
+      "U.S. and/or global"
+    ],
+    "alerts": "Open the official portal for any candidate alert or talent-community options; availability unconfirmed.",
+    "access": "Documented public job postings interface. GET only.",
+    "notes": "Documented feed and full snapshot passed a live check (75 listings, 212 ms). Counts include all roles in the configured feed scope.",
+    "provider": "ashby",
+    "slug": "reliable-robotics",
+    "evidence_url": "https://jobs.ashbyhq.com/reliable-robotics/3df94176-256f-49be-af9a-c9a8d1d1f5e4",
+    "scan_interval_minutes": 360,
+    "provider_docs": "https://developers.ashbyhq.com/docs/public-job-posting-api"
+  }
 ]

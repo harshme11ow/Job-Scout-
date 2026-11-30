@@ -1,0 +1,40 @@
+[
+  {
+    "id": "example-employer",
+    "company": "Example Employer",
+    "industry": "Power and industrial engineering",
+    "priority": "D",
+    "provider": "smartrecruiters",
+    "slug": "replace-with-verified-identifier",
+    "careers_url": "https://example.org/careers",
+    "evidence_url": "https://example.org/careers",
+    "verification_status": "UNVERIFIED",
+    "enabled": false,
+    "country_filter": "us",
+    "scan_interval_minutes": 180,
+    "request_spacing_seconds": 0.35,
+    "timeout_seconds": 12,
+    "max_pages": 25,
+    "max_details": 45,
+    "regions": [
+      "Nationwide U.S."
+    ],
+    "access": "Replace with the employer linkage and documented access after manual verification."
+  },
+  {
+    "id": "example-published-rss",
+    "company": "Example Feed Employer",
+    "industry": "Engineering consulting and infrastructure",
+    "priority": "E",
+    "provider": "rss",
+    "slug": "example-rss",
+    "source_url": "https://example.org/jobs.xml",
+    "careers_url": "https://example.org/jobs",
+    "evidence_url": "https://example.org/jobs",
+    "verification_status": "UNVERIFIED",
+    "enabled": false,
+    "complete_snapshot": false,
+    "scan_interval_minutes": 360,
+    "access": "Replace with permission evidence for the employer-published job feed."
+  }
+]
