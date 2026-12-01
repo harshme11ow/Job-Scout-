@@ -1,0 +1,23 @@
+[Unit]
+Description=Verify and copy Job Scout SQLite backup to a second device
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=job-scout
+Group=job-scout
+WorkingDirectory=/opt/job-scout
+StateDirectory=job-scout
+StateDirectoryMode=0700
+EnvironmentFile=/etc/job-scout/server.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Type=oneshot
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=600
+ExecStart=/bin/bash /opt/job-scout/deploy/pi/backup.sh

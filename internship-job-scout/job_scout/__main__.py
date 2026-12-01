@@ -18,7 +18,7 @@ from .notify import daily_digest, notify as dispatch_notifications, email_digest
 from .report import render
 from .scoring import eligible, score
 from .scheduling import latest_scan, pipeline_lock, schedule_policy, scheduled_scan_at, utc_now
-from .store import STATUSES, connect, get, list_jobs, save_board, update_note, update_status
+from .store import STATUSES, connect, get, list_jobs, save_board, skipped_job_keys, update_note, update_status
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / 'config'
@@ -34,7 +34,8 @@ def read_json(path):
 
 
 def database(args):
-    return connect(args.db)
+    profile = load_profile(args)
+    return connect(args.db, exclude_general_software=profile.get("exclude_general_software", False))
 
 
 def load_profile(args):
@@ -64,14 +65,14 @@ def report_data(db, rows, args):
     profile, ai, zone = load_profile(args), ai_settings(args), report_zone(args)
     last = latest_scan(db)
     today = utc_now().astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
-    new_today = db.execute("""SELECT COUNT(*) FROM jobs WHERE is_demo=0
+    new_today = db.execute("""SELECT COUNT(*) FROM matching_jobs WHERE is_demo=0
         AND julianday(seen_at)>=julianday(?)""", (today.isoformat(),)).fetchone()[0]
     configured = source_management.load_sources(args.sources)
     coverage = source_management.overview(configured, source_management.health_by_source(db))
     durations = db.execute("""SELECT finished_at, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) AS elapsed
         FROM scan_runs ORDER BY id DESC LIMIT 10""").fetchall()
     coverage["recent_scans"] = [dict(row) for row in durations]
-    relevant = db.execute("SELECT COUNT(*) FROM jobs WHERE is_demo=0 AND active=1 AND matches_profile=1").fetchone()[0]
+    relevant = db.execute("SELECT COUNT(*) FROM matching_jobs WHERE is_demo=0 AND active=1").fetchone()[0]
     deliveries = db.execute("""SELECT mode, channel, status, COUNT(*) AS count
         FROM notification_attempts GROUP BY mode,channel,status ORDER BY mode,channel,status""").fetchall()
     tick = db.execute('SELECT * FROM schedule_state WHERE id=1').fetchone()
@@ -217,8 +218,8 @@ def target_term(profile):
 
 
 def do_list(args):
-    rows = list_jobs(database(args), args.min_score, args.limit, args.status,
-                     args.include_demo, args.include_closed)
+    with closing(database(args)) as db:
+        rows = list_jobs(db, args.min_score, args.limit, args.status, args.include_demo, args.include_closed)
     for r in rows:
         live = '' if r['active'] else ' [CLOSED/ABSENT]'
         print(f"[{r['score']:3d}] {r['company']} | {r['title']} | {r['location']} | {r['status']}{live}")
@@ -298,7 +299,9 @@ def do_live_dashboard(args):
             rows = list_jobs(db, args.min_score, 100000, args.status,
                              args.include_demo, args.include_closed)
             telemetry = report_data(db, rows, args)
-        return dashboard_html(rows, scan_revision=revision, saved_page=saved_page, telemetry=telemetry)
+            skipped = skipped_job_keys(db)
+        return dashboard_html(rows, scan_revision=revision, saved_page=saved_page,
+                              telemetry=telemetry, skipped_keys=skipped)
 
     with closing(database(args)) as db:
         last_refresh = db.execute("SELECT MAX(scanned_at) FROM boards WHERE provider <> 'demo'").fetchone()[0]
@@ -307,8 +310,8 @@ def do_live_dashboard(args):
 
 
 def do_export(args):
-    rows = list_jobs(database(args), args.min_score, 100000, args.status,
-                     args.include_demo, args.include_closed)
+    with closing(database(args)) as db:
+        rows = list_jobs(db, args.min_score, 100000, args.status, args.include_demo, args.include_closed)
     path = args.output
     path.parent.mkdir(parents=True, exist_ok=True)
     fields = ['key', 'company', 'title', 'location', 'url', 'score', 'status',

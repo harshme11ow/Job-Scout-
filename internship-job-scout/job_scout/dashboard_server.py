@@ -8,11 +8,12 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Condition, Thread
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote, unquote
 
-from .report import application_activity_html, applications_html
-from .store import (application_activity, connect, list_applications, now_utc,
-                    set_application_date, set_application_outcome, set_applied)
+from .report import application_activity_html, applications_html, apply_next_html, queue_results_html
+from .store import (add_manual_job, application_activity, apply_next_jobs, connect, list_applications,
+                    list_skipped_jobs, now_utc, remove_from_queue, restore_job, set_application_date,
+                    set_application_details, set_application_outcome, set_applied, set_job_deadline, skip_job)
 
 
 class ScanController:
@@ -104,6 +105,18 @@ class ScanController:
                 self.condition.notify_all()
 
 
+def _optional_date(value):
+    if not value:
+        return None
+    try:
+        day = date.fromisoformat(value)
+        if day.isoformat() == value:
+            return day
+    except ValueError:
+        pass
+    raise ValueError("Enter a valid date.") from None
+
+
 def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.utc):
     class DashboardHandler(BaseHTTPRequestHandler):
         timeout = 10
@@ -114,9 +127,9 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
         def _allowed_host(self):
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
-        def _send(self, content, content_type):
+        def _send(self, content, content_type, status=200):
             body = content.encode("utf-8")
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", f"{content_type}; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
@@ -127,6 +140,12 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
             self.end_headers()
             self.wfile.write(body)
 
+        def _redirect(self, location):
+            self.send_response(303)
+            self.send_header("Location", location)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+
         def _status(self):
             self._send(json.dumps(controller.status()), "application/json")
 
@@ -135,9 +154,11 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
 
         def _applications(self):
             try:
+                detail_key = unquote(self.path.partition("=")[2])
                 with closing(connect(db_path)) as db:
                     page = applications_html(list_applications(db), updated=self.path.endswith("?updated"),
-                                             today=self._today(), date_updated=self.path.endswith("?date-updated"))
+                                             today=self._today(), date_updated=self.path.endswith("?date-updated"),
+                                             details_updated=detail_key)
             except sqlite3.Error:
                 self.send_error(503, "Application database unavailable")
                 return
@@ -166,15 +187,127 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                 return
             self._send(application_activity_html(rows, selected, today), "text/html")
 
+        def _read_body(self, content_type, limit):
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= limit or self.headers.get_content_type() != content_type:
+                raise ValueError("Invalid request body")
+            return self.rfile.read(length).decode("utf-8")
+
+        def _read_form(self, field_count, *, keep_blank=False, limit=4096):
+            body = self._read_body("application/x-www-form-urlencoded", limit)
+            fields = parse_qs(body, strict_parsing=True, max_num_fields=field_count,
+                              errors="strict", keep_blank_values=keep_blank)
+            if any(len(values) != 1 for values in fields.values()):
+                raise ValueError("Repeated form fields")
+            return {key: values[0] for key, values in fields.items()}
+
+        def _queue_data(self):
+            try:
+                keys = json.loads(self._read_body("application/json", 512 * 1024))
+                if not isinstance(keys, list) or len(keys) > 2000 or any(
+                        not isinstance(key, str) or not 0 < len(key) <= 512 for key in keys):
+                    raise ValueError
+                today = self._today()
+                with closing(connect(db_path)) as db:
+                    rows = apply_next_jobs(db, keys)
+                    skipped = list_skipped_jobs(db)
+                    count = len(application_activity(db, today, today))
+            except (ValueError, RecursionError):
+                self.send_error(400, "Invalid shortlist")
+                return
+            except sqlite3.Error:
+                self.send_error(503, "Application database unavailable")
+                return
+            self._send(queue_results_html(rows, today, count, skipped=skipped), "text/html")
+
+        def _queue_action(self):
+            try:
+                with closing(connect(db_path)) as db:
+                    if self.path == "/apply-next/add":
+                        fields = self._read_form(6, keep_blank=True, limit=18000)
+                        company = fields["company"].strip()
+                        title = fields["title"].strip()
+                        location = fields["location"].strip()
+                        url = fields["url"].strip()
+                        if not company or not title or max(len(company), len(title), len(location)) > 200 or len(url) > 2048:
+                            raise ValueError("Enter a company and job title within the field limits.")
+                        if any(ord(c) < 32 for value in (company, title, location) for c in value):
+                            raise ValueError("Use one line per job field.")
+                        deadline = _optional_date(fields["deadline"])
+                        applied_on = _optional_date(fields["applied_on"])
+                        if applied_on and applied_on > self._today():
+                            raise ValueError("Choose an application date up to today.")
+                        add_manual_job(db, company, title, location, url, deadline=deadline, applied_on=applied_on)
+                        message = "Application recorded." if applied_on else "Job saved to your shortlist."
+                        result = {"message": message}
+                    elif self.path == "/apply-next/deadline":
+                        fields = self._read_form(2, keep_blank=True)
+                        set_job_deadline(db, fields["job"], _optional_date(fields["deadline"]))
+                        result = {"message": "Deadline updated."}
+                    else:
+                        fields = self._read_form(1)
+                        result = {"message": "Job removed from the queue.",
+                                  "removed_keys": remove_from_queue(db, fields["job"])}
+            except KeyError:
+                self._send(json.dumps({"message": "Job or form fields unavailable."}), "application/json", 400)
+                return
+            except ValueError as error:
+                self._send(json.dumps({"message": str(error)}), "application/json", 400)
+                return
+            except sqlite3.Error:
+                self._send(json.dumps({"message": "Application database unavailable."}), "application/json", 503)
+                return
+            self._send(json.dumps(result), "application/json")
+
+        def _change_skip(self):
+            skipping = self.path == "/jobs/skip"
+            try:
+                job = self._read_form(1)["job"]
+            except (KeyError, ValueError):
+                self.send_error(400, "Invalid job request")
+                return
+            try:
+                with closing(connect(db_path)) as db:
+                    action = skip_job if skipping else restore_job
+                    action(db, job)
+            except KeyError:
+                self.send_error(409, "Only unapplied jobs can be skipped")
+                return
+            except sqlite3.Error:
+                self.send_error(503, "Application database unavailable")
+                return
+            message = "Job skipped." if skipping else "Job restored."
+            self._send(json.dumps({"message": message}), "application/json")
+
+        def _update_details(self):
+            try:
+                fields = self._read_form(4, keep_blank=True, limit=256 * 1024)
+                job = fields["job"]
+                confirmation, recruiter = fields["confirmation"].strip(), fields["recruiter"].strip()
+                notes = fields["notes"].replace("\r\n", "\n").replace("\r", "\n")
+                if not job or max(len(confirmation), len(recruiter)) > 200 or "\x00" in notes:
+                    raise ValueError
+                if any(ord(char) < 32 for char in confirmation + recruiter):
+                    raise ValueError
+            except (KeyError, ValueError):
+                self.send_error(400, "Invalid application details")
+                return
+            try:
+                with closing(connect(db_path)) as db:
+                    set_application_details(db, job, confirmation, recruiter, notes)
+            except KeyError:
+                self.send_error(409, "Application no longer available")
+                return
+            except sqlite3.Error:
+                self.send_error(503, "Application database unavailable")
+                return
+            job_param = quote(job, safe="")
+            self._redirect(f"/applications?details-updated={job_param}#application-{job_param}")
+
         def _update_application(self):
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 4096 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
-                    raise ValueError("Invalid form")
-                fields = parse_qs(self.rfile.read(length).decode("utf-8"), strict_parsing=True,
-                                  max_num_fields=2, errors="strict")
-                job, = fields["job"]
-                value, = fields["value"]
+                fields = self._read_form(2)
+                job, value = fields["job"], fields["value"]
             except (KeyError, ValueError):
                 self.send_error(400, "Invalid application request")
                 return
@@ -207,12 +340,9 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
             if self.path == "/applications/mark":
                 self._send(json.dumps({"status": status}), "application/json")
             else:
-                self.send_response(303)
                 location = {"/applications/outcome": "/applications?updated",
                             "/applications/date": "/applications?date-updated"}.get(self.path, "/applications")
-                self.send_header("Location", location)
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
+                self._redirect(location)
 
         def do_GET(self):
             if not self._allowed_host():
@@ -222,10 +352,13 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                            "text/html")
             elif self.path == "/scan/status":
                 self._status()
-            elif self.path in ("/applications", "/applications?updated", "/applications?date-updated"):
+            elif (self.path in ("/applications", "/applications?updated", "/applications?date-updated")
+                  or self.path.startswith("/applications?details-updated=")):
                 self._applications()
             elif self.path == "/activity" or self.path.startswith("/activity?"):
                 self._activity()
+            elif self.path == "/apply-next":
+                self._send(apply_next_html(self._today()), "text/html")
             else:
                 self.send_error(404)
 
@@ -236,6 +369,18 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                 return
             if self.headers.get("Transfer-Encoding"):
                 self.send_error(400)
+                return
+            if self.path in ("/jobs/skip", "/jobs/restore"):
+                self._change_skip()
+                return
+            if self.path == "/applications/details":
+                self._update_details()
+                return
+            if self.path == "/apply-next/data":
+                self._queue_data()
+                return
+            if self.path in ("/apply-next/add", "/apply-next/deadline", "/apply-next/remove"):
+                self._queue_action()
                 return
             if self.path in ("/applications/mark", "/applications/undo", "/applications/outcome", "/applications/date"):
                 self._update_application()

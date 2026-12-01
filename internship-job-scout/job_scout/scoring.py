@@ -8,6 +8,27 @@ TECHNICAL = re.compile(
     r"power distribution|controls?|electromechanical|fpga|asic|rf|radio frequency|pcb|semiconductor|"
     r"microelectronics|analog|digital design|mechatronics|validation|test engineering|systems? engineering|"
     r"battery management|signal integrity|silicon|circuit design|instrumentation|telemetry|plc)\b", re.I)
+SOFTWARE_TITLE = re.compile(
+    r"\b(?:software|swe|developers?|(?:front|back)[- ]?end|full[- ]?stack|devops|site reliability|"
+    r"web development|mobile apps?|cloud|platform engineer(?:s|ing)?|machine learning|computer vision|"
+    r"data (?:science|scientists?|engineering|engineers?)|artificial intelligence|ai)\b", re.I)
+HARDWARE_SOFTWARE_TITLE = re.compile(
+    r"\b(?:embedded|firmware|electrical|electronics|hardware|avionics|fpga|asic|flight[- ]software|"
+    r"flight controls?|gnc|guidance[ ,]+navigation[ ,]+and control|vehicle controls?|motor controls?|"
+    r"powertrain|battery management|hil)\b", re.I)
+DUTY_START = (r"(?:^|[.!?\n])[^\S\n]*(?:[-*\u2022][^\S\n]*)?"
+              r"(?:[a-z][a-z /&-]{0,35}:[^\S\n]*)?(?:you (?:will|would) )?")
+HARDWARE_SOFTWARE_DUTY = re.compile(
+    DUTY_START + r"(?:assist|automat\w*|build|create|contribute|design|develop|debug|implement|integrate|"
+    r"maintain|participate|support|test|validate|work|write)\b[^.!?;\n]{0,140}\b"
+    r"(?:firmware|embedded (?:c|software)|device drivers?|bare[- ]metal|"
+    r"microcontrollers?|(?:flight|avionics) software|hardware[- ]in[- ]the[- ]loop|"
+    r"vehicle control (?:systems?|modules?)|electronic control units?|ecus?|can[- ]bus|motor controllers?|"
+    r"test benches?|test equipment|hardware[- ]level tests?|real[- ]world flight data)\b", re.I)
+GENERAL_SOFTWARE_DUTY = re.compile(
+    DUTY_START + r"(?:build|design|develop|implement|maintain|test)\b[^.!?;\n]{0,65}\b"
+    r"(?:web (?:apps?|applications?)|mobile (?:apps?|applications?)|"
+    r"backend (?:services|apis)|cloud microservices|full[- ]stack (?:apps?|applications?))\b", re.I)
 ROLE_PATTERN = re.compile(r"power|systems? engineer|test engineer|engineering intern|engineer intern", re.I)
 ALTERNATE_ENTRY = re.compile(r"\b(?:co[- ]?op|cooperative education|student (?:engineer|trainee)|undergraduate research)\b", re.I)
 NON_ENGINEERING = re.compile(r"\b(?:sales|marketing|business|finance|accounting|recruiting|human resources|product marketing|graphic design)\b", re.I)
@@ -139,8 +160,20 @@ def _term_evidence(clauses):
     return described
 
 
+def is_general_software_role(title, description):
+    if HARDWARE_SOFTWARE_TITLE.search(title):
+        return False
+    software_role = SOFTWARE_TITLE.search(title) or (
+        not TECHNICAL.search(title) and GENERAL_SOFTWARE_DUTY.search(description)
+    )
+    return bool(software_role and not HARDWARE_SOFTWARE_DUTY.search(description))
+
+
 def eligible(job, profile):
     title = job.title
+    filter_software = profile.get("exclude_general_software", False)
+    if filter_software and is_general_software_role(title, job.description):
+        return False
     alternate = profile.get("allow_alternate_student_titles", False)
     if NON_ENGINEERING.search(title) or GRADUATE_TITLE.search(title):
         return False
@@ -170,7 +203,8 @@ def eligible(job, profile):
         return False
     class_ok, _ = compatible_class(clauses, profile["class_year"])
     degree = degree_fit(clauses, profile)
-    specific = TECHNICAL.search(title) or any(has_phrase(title, term) for term in profile.get("search_keywords", ()))
+    specific = (filter_software and SOFTWARE_TITLE.search(title) or TECHNICAL.search(title)
+                or any(has_phrase(title, term) for term in profile.get("search_keywords", ())))
     technical_body = TECHNICAL.search(job.description)
     if alternate and re.search(r"\bsoftware(?: engineering| engineer| development)?\b", title, re.I) and not specific and not technical_body:
         return False

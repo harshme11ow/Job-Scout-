@@ -5,6 +5,16 @@ CREATE TABLE IF NOT EXISTS application_activity (
     job_key TEXT PRIMARY KEY REFERENCES jobs(key), applied_on TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_application_activity_day ON application_activity(applied_on);
+CREATE TABLE IF NOT EXISTS application_details (
+    job_key TEXT PRIMARY KEY REFERENCES jobs(key),
+    confirmation TEXT NOT NULL, recruiter TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS skipped_jobs (
+    job_key TEXT PRIMARY KEY REFERENCES jobs(key), skipped_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS job_queue_details (
+    job_key TEXT PRIMARY KEY REFERENCES jobs(key), deadline TEXT, saved INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS job_origins (
     provider TEXT NOT NULL, slug TEXT NOT NULL, external_key TEXT PRIMARY KEY,
     job_key TEXT NOT NULL REFERENCES jobs(key), employer TEXT NOT NULL, requisition TEXT NOT NULL,

@@ -326,13 +326,13 @@ def analyze(db, profile, settings, zone, backfill=0, provider=None):
     except (KeyError, ValueError, TypeError, ArithmeticError):
         return {"status": "configuration_error", "successful": 0}
     args = (settings["minimum_score"],)
-    filters = ("j.is_demo=0 AND j.active=1 AND j.matches_profile=1 AND j.score>=? "
+    filters = ("j.is_demo=0 AND j.active=1 AND j.score>=? "
                "AND j.status NOT IN ('archived','rejected')")
     if backfill:
-        candidates = db.execute(f"""SELECT j.* FROM jobs j WHERE {filters}
+        candidates = db.execute(f"""SELECT j.* FROM matching_jobs j WHERE {filters}
             ORDER BY score DESC,seen_at DESC,key LIMIT ?""", (*args, backfill)).fetchall()
     else:
-        candidates = db.execute(f"""SELECT j.* FROM jobs j JOIN analysis_queue q ON q.job_key=j.key
+        candidates = db.execute(f"""SELECT j.* FROM matching_jobs j JOIN analysis_queue q ON q.job_key=j.key
             WHERE {filters} ORDER BY score DESC,seen_at DESC,key""", args).fetchall()
     successful = 0
     summary = "ready"

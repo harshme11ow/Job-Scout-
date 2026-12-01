@@ -41,6 +41,34 @@ py -3 -m job_scout scan --notify --report --alert-on-first-scan
 
 > You do not need to keep VS Code open if you install the daily Windows scheduled task below. Your **computer still needs to be on**; this app doesn't run in the cloud.
 
+## Private dashboard and synchronization
+
+Run the optional FastAPI dashboard for shared tracking. It uses the same Python scanner, SQLite records, dashboard pages, and daily statistics. On Raspberry Pi, follow the [private deployment and migration guide](deploy/pi/README.md) for Tailscale, systemd, shortlist import, and off-device backups.
+
+### Develop on Windows
+
+Create a private copy before testing against existing records. Use a fresh filename each time.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m job_scout.sync_tools backup .\data\jobs.sqlite3 .\data\sync-dev.sqlite3
+.\.venv\Scripts\python.exe -m job_scout.server --db .\data\sync-dev.sqlite3 --port 8780
+```
+
+Open `http://127.0.0.1:8780` in two browser profiles. With no existing database you can omit the backup command. Before the first schema upgrade of an existing file, startup creates and verifies a pre-migration backup beside it. The standard `dashboard --live` command continues to launch the local Windows dashboard. Point it at a separate database while developing both versions.
+
+The shared dashboard fetches current state when opened and checks for updates every 10 seconds and on focus. Saves, skips, status changes, dates, and deadlines submit individually. Notes autosave about 600 ms after typing stops. Confirmation numbers and recruiter names autosave too, and **Save application details** submits edits immediately. The page delays refreshing while you are editing. **Saving**, **Offline/Pending**, and **Conflict** indicate edits the server has yet to accept. When a conflict appears, compare the retained draft and use **Save my edit** to replace the server value or **Use server value** to discard the draft deliberately.
+
+An already-open tab keeps pending edits in this browser's local storage and resumes them on reconnect. Keep Job Scout open when the browser reports that it cannot store a draft. A fresh visit requires access to the Pi. Export and import local browser bookmarks explicitly before switching from Windows. In shared mode, the shortlist is stored in SQLite alongside your other tracking records.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+$env:SCOUT_TEST_CHROME = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_sync_browser.py -v
+```
+
+The same-origin API exposes `GET /api/health`, `GET /api/bootstrap`, `GET /api/changes?since=...`, and `PATCH /api/jobs/{encoded_job_key}/state`. A PATCH includes the database UUID, a client operation UUID, the base revision of each relevant field group, and changed fields only. A 409 preserves the draft for review. Retried operation UUIDs are idempotent. Bootstrap and changes responses use a database identity and a monotonically increasing SQLite cursor. The shared service listens on loopback and, in Pi mode, requires an authorized Tailscale Serve identity.
+
 ## Notifications
 
 Configured in `config/notifications.json`:
@@ -140,7 +168,15 @@ The live dashboard uses `http://127.0.0.1:8765`. The live page and the offline f
 
 Use **Mark as applied** on a live listing after submitting your application. Open **Applications** to set the outcome to Pending, Ghosted, Rejected, Interview, or Offer. Applications stay visible there after the posting closes and are stored in the same database as CLI statuses. **Mark as not applied** removes the application and its outcome from that page and corrects its daily count.
 
+On an application card, expand **Application details** to save a confirmation number, recruiter name, and personal notes. These fields are optional and stored in the local database. The notes field also reflects notes entered through the CLI.
+
 Open **Application activity** to track the goal of **10 applications per day**. The calendar shows your daily counts, remaining goal, and which jobs you applied to on the selected day. Marking a listing as applied or running `status JOB_ID applied` starts the count using the time zone in `config/schedule.json` (America/New_York by default). Use **Save application date** on the Applications page to log an older application or correct a date. Earlier records without a date count after you supply one. Updating an outcome or archiving a listing preserves the application date.
+
+Open **Apply Next** in the live dashboard for suggestions up to your remaining daily goal. It includes active, unapplied jobs saved in your current browser, jobs marked saved in SQLite, and jobs added by hand. Enter deadlines as they appear on the posting. The queue sorts upcoming deadlines first, then by fit within the same deadline (including unknown deadlines). Past deadlines are shown separately. **Remove from queue** also removes the job from the live browser shortlist.
+
+Use **Skip** on Internship matches or Apply Next to hide a job from both views. The job keeps its saved status and shows as skipped on **Saved jobs**. Click **Undo** after skipping, or open **Skipped jobs** on Apply Next and choose **Restore**.
+
+Use **Add a job by hand** for opportunities you found elsewhere. Company and title are required. Location, HTTPS posting link, and posted deadline are optional. Include an application date if you already applied. An existing posting with the same link keeps its job ID and application history. Manual entries share the application tracker and do not start an employer scan, an alert, or an AI assessment.
 
 Results are ordered by relevance score, highest first. Equal scores are sorted by posting date, newest first, with unavailable dates last. Greenhouse supplies the first publication date, Ashby supplies the most recent publication date, and Lever supplies the listing creation date when available. Dates are shown in UTC.
 
@@ -163,7 +199,9 @@ Use the [example source configuration](examples/sources.example.json) and [provi
 
 `config/profile.json` sets the target term, class year, degree, related majors, location rules, and ranking keywords. The target remains **Summer 2027** for a junior pursuing a bachelor's in Electrical and Electronics Engineering or a related major. Missing term or degree details are flagged for review and reduce relevance. Set `allow_uncertain_term` or `allow_uncertain_degree` to false for strict matching. The scout excludes clearly incompatible class-year requirements. It flags unclear junior-year eligibility and stated graduation or return-to-school dates for review.
 
-Georgia and the southeastern U.S. receive the highest geographic boosts. Eligible U.S. positions nationwide remain in scope. Remote and hybrid work are identified separately. An incomplete location is flagged for review, and confirmed international roles are excluded by default. Edit the profile's geography options to change these rules. Co-ops, student trainees, student engineers, and undergraduate research roles may qualify. Generic software positions need relevant hardware, embedded, or electrical evidence. The NASA Pathways entry requires authorized USAJOBS credentials. [NASA recruitment](https://www.nasa.gov/careers/how-to-apply/)
+Georgia and the southeastern U.S. receive the highest geographic boosts. Eligible U.S. positions nationwide remain in scope. Remote and hybrid work are identified separately. An incomplete location is flagged for review, and confirmed international roles are excluded by default. Edit the profile's geography options to change these rules. Co-ops, student trainees, student engineers, and undergraduate research roles may qualify. The NASA Pathways entry requires authorized USAJOBS credentials. [NASA recruitment](https://www.nasa.gov/careers/how-to-apply/)
+
+The default profile enables `exclude_general_software`. This hides general software internships such as web, cloud, and standalone AI roles from matches, exports, and alerts, including existing matches. Embedded software, firmware, avionics, vehicle controls, and hardware-in-the-loop roles can still qualify. Saved jobs and application history remain available. Set `exclude_general_software` to `false` to restore the broader search.
 
 API documentation:
 - [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)

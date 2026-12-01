@@ -17,6 +17,7 @@
   "allow_uncertain_term": true,
   "allow_uncertain_degree": true,
   "allow_relevant_description": true,
+  "exclude_general_software": true,
   "experience": ["CubeSat hardware and battery management systems", "Formula SAE EV electrical hardware and PCB design"],
   "preferred_states": ["NY", "CA"],
   "preferred_metros": {

@@ -2,7 +2,9 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
@@ -10,7 +12,7 @@ from unittest.mock import patch
 from job_scout.dashboard_server import ScanController
 from job_scout.feeds import feed_url, fetch_board, parse_jobs
 from job_scout.models import Job
-from job_scout.notify import format_digest, notify
+from job_scout.notify import daily_digest, format_digest, notify
 from job_scout.report import applications_html, dashboard_html, render
 from job_scout.scoring import eligible, score
 from job_scout.store import (connect, get, list_applications, list_jobs, mark_delivered,
@@ -110,6 +112,59 @@ class ScoutTests(unittest.TestCase):
     def save(self, jobs, baseline=False):
         return save_board(self.db, SOURCE, jobs, PROFILE, eligible, score,
                           baseline_alerts=baseline)
+
+    def test_excludes_general_software_with_incidental_engineering_terms(self):
+        postings = (
+            ('Software Engineering Intern', 'Our hardware engineering team is a partner. Build web applications.'),
+            ('Full Stack Developer Intern', 'Develop backend services for an aerospace company.'),
+            ('Software Test Automation Intern', 'Validate web apps and maintain browser test suites.'),
+            ('Machine Learning Engineer Intern', 'Build recommendation models using Python.'),
+            ('Engineering Intern', 'Develop mobile apps for internal teams.'),
+        )
+        for title, duties in postings:
+            with self.subTest(title=title):
+                job = sample(title=f'{title} - Summer 2027', description=f'{DEGREE_REQUIREMENT}\n{duties}')
+                self.assertFalse(eligible(job, PROFILE))
+
+    def test_keeps_embedded_software_and_hardware_facing_duties(self):
+        postings = (
+            ('Flight Software Engineer Intern', 'Work with the flight team.'),
+            ('Software Engineering Intern (HIL)', 'Write Python tests.'),
+            ('Embedded Software Developer Intern', 'Prototype an embedded board.'),
+            ('Software Engineering Intern, Vehicle Controls', 'Write C++ tests.'),
+            ('Software Test Automation Intern', 'Implement drivers for simulation and test equipment.'),
+            ('Software Engineering Intern', 'Develop device drivers for a sensor module.'),
+            ('Software Engineering Intern', '* Firmware/Embedded: Develop and debug embedded C/C++ code.'),
+            ('Mission Operations Intern', 'Experience building web applications is preferred.'),
+        )
+        for title, duties in postings:
+            with self.subTest(title=title):
+                job = sample(title=f'{title} - Summer 2027', description=f'{DEGREE_REQUIREMENT}\n{duties}')
+                profile = {**PROFILE, 'allow_relevant_description': True, 'allow_alternate_student_titles': True}
+                self.assertTrue(eligible(job, profile))
+
+    def test_existing_match_is_hidden_from_reports_and_alerts_without_losing_history(self):
+        software = sample('general-software', title='Software Engineering Intern - Summer 2027',
+                          description=DEGREE_REQUIREMENT + '\nOur engineers partner with the hardware team.')
+        old_profile = {**PROFILE, 'exclude_general_software': False}
+        self.assertTrue(eligible(software, old_profile))
+        save_board(self.db, SOURCE, [software, sample()], old_profile, eligible, score, baseline_alerts=True)
+        update_status(self.db, software.key, 'applied')
+        update_note(self.db, software.key, 'Original application note')
+
+        with closing(connect(self.root / 'jobs.sqlite3', exclude_general_software=True)) as filtered:
+            self.assertEqual([r['key'] for r in list_jobs(filtered, limit=1)], [sample().key])
+            self.assertEqual([r['key'] for r in pending_for_channel(filtered, 'log', 0)], [sample().key])
+            page = dashboard_html(list_jobs(filtered))
+            self.assertIn(sample().title, page)
+            self.assertNotIn(software.title, page)
+            now = datetime.now(timezone.utc)
+            digest = daily_digest(filtered, {'log': {'enabled': True}, 'min_score': 0},
+                                  self.root, now, now, preview=True)
+            self.assertEqual(digest, {'log': 1})
+            row = get(filtered, software.key)
+            self.assertEqual((row['status'], row['notes']), ('applied', 'Original application note'))
+            self.assertEqual([r['key'] for r in list_applications(filtered)], [software.key])
 
     def test_provider_urls(self):
         self.assertIn('boards-api.greenhouse.io', feed_url('greenhouse', 'test'))

@@ -1,9 +1,13 @@
 """SQLite persistence. A failed feed never causes its jobs to be marked closed."""
+import hashlib
 import json
 import sqlite3
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from .identity import canonical, existing_key, record_origin, seed_origins, update_presence
+from .models import valid_posting_url
+from .scoring import is_general_software_role
 from .v2_schema import SCHEMA
 
 APPLICATION_STATUSES = ('applied', 'ghosted', 'rejected', 'interview', 'offer')
@@ -15,7 +19,7 @@ def now_utc():
     return datetime.now(timezone.utc).isoformat()
 
 
-def connect(path):
+def connect(path, *, exclude_general_software=False):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(path))
     db.row_factory = sqlite3.Row
@@ -65,6 +69,12 @@ def connect(path):
             if db.execute('PRAGMA user_version').fetchone()[0] < 2:
                 seed_origins(db)
                 db.execute('PRAGMA user_version = 2')
+    # The filter also applies to matches saved before this profile was enabled.
+    role_filter = ""
+    if exclude_general_software:
+        db.create_function("is_general_software_role", 2, is_general_software_role, deterministic=True)
+        role_filter = " AND NOT is_general_software_role(title, description)"
+    db.execute("CREATE TEMP VIEW matching_jobs AS SELECT * FROM jobs WHERE matches_profile=1" + role_filter)
     return db
 
 
@@ -96,14 +106,15 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
                     db.execute('UPDATE jobs SET last_seen=? WHERE key=?', (stamp, origin[0]))
                 continue
             key = job.key if is_demo else existing_key(db, source, job)
-            if key != job.key:
+            original = db.execute('SELECT provider,title,location,description,url FROM jobs WHERE key=?',
+                                  (key,)).fetchone()
+            duplicate = key != job.key
+            if duplicate and original['provider'] != 'manual':
                 counts['duplicates'] += 1
                 record_origin(db, source, job, key, stamp, True)
                 db.execute('UPDATE jobs SET last_seen=? WHERE key=?', (stamp, key))
                 continue
             normal_url = canonical(job.url)
-            original = db.execute('SELECT title,location,description,url FROM jobs WHERE key=?',
-                                  (job.key,)).fetchone()
             rank = score(job, profile)
             material = original and any(
                 " ".join(original[field].split()) != " ".join(getattr(job, field).split())
@@ -118,8 +129,11 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
                     score=?,reasons=?,flags=?,active=1,matches_profile=1 WHERE key=?''',
                     (job.company, job.title, job.location, job.url, normal_url,
                      job.description, job.published, stamp, int(changed), stamp,
-                     rank.score, json.dumps(rank.reasons), json.dumps(rank.flags), job.key))
-                counts['changed' if changed else 'existing'] += 1
+                     rank.score, json.dumps(rank.reasons), json.dumps(rank.flags), key))
+                if duplicate:
+                    counts['duplicates'] += 1
+                else:
+                    counts['changed' if changed else 'existing'] += 1
             else:
                 db.execute('''INSERT INTO jobs
                     (key,provider,slug,company,title,location,url,canonical_url,description,
@@ -130,8 +144,8 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
                      json.dumps(rank.reasons), json.dumps(rank.flags),
                      int(new_alerts_allowed), int(is_demo)))
                 counts['added'] += 1
-            record_origin(db, source, job, job.key, stamp, True)
-            if new_alerts_allowed and (material or not original):
+            record_origin(db, source, job, key, stamp, True)
+            if new_alerts_allowed and not duplicate and (material or not original):
                 db.execute('INSERT OR IGNORE INTO analysis_queue(job_key) VALUES (?)', (job.key,))
         update_presence(db, source)
         if complete:
@@ -145,7 +159,7 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
 
 
 def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, include_inactive=False):
-    where = ['score >= ?', 'matches_profile=1']
+    where = ['score >= ?']
     params = [min_score]
     if status:
         where.append('status=?')
@@ -155,7 +169,7 @@ def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, inclu
     if not include_inactive:
         where.append('active=1')
     params.append(max(0, limit))
-    return db.execute('SELECT * FROM jobs WHERE ' + ' AND '.join(where) +
+    return db.execute('SELECT * FROM matching_jobs WHERE ' + ' AND '.join(where) +
                       ' ORDER BY score DESC,julianday(published) DESC,seen_at DESC,key LIMIT ?', params).fetchall()
 
 
@@ -175,11 +189,25 @@ def update_status(db, key, status, *, applied_on=None):
 
 
 def list_applications(db):
-    return db.execute(f'''SELECT j.*, a.applied_on FROM jobs j
-        LEFT JOIN application_activity a ON a.job_key=j.key
+    return db.execute(f'''SELECT j.*, a.applied_on,
+        COALESCE(d.confirmation, '') AS confirmation, COALESCE(d.recruiter, '') AS recruiter
+        FROM jobs j LEFT JOIN application_activity a ON a.job_key=j.key
+        LEFT JOIN application_details d ON d.job_key=j.key
         WHERE j.is_demo=0 AND j.status IN ({APPLICATION_PLACEHOLDERS})
         ORDER BY j.company COLLATE NOCASE, j.title COLLATE NOCASE, j.key''',
         APPLICATION_STATUSES).fetchall()
+
+
+def set_application_details(db, key, confirmation, recruiter, notes):
+    with db:
+        changed = db.execute(f'''UPDATE jobs SET notes=?
+            WHERE key=? AND is_demo=0 AND status IN ({APPLICATION_PLACEHOLDERS})''',
+            (notes, key, *APPLICATION_STATUSES))
+        if changed.rowcount == 0:
+            raise KeyError(key)
+        db.execute('''INSERT INTO application_details (job_key,confirmation,recruiter) VALUES (?,?,?)
+            ON CONFLICT(job_key) DO UPDATE SET confirmation=excluded.confirmation,recruiter=excluded.recruiter''',
+            (key, confirmation, recruiter))
 
 
 def _mark_new_application(db, key, applied_on):
@@ -188,6 +216,7 @@ def _mark_new_application(db, key, applied_on):
         (key, *APPLICATION_STATUSES))
     if result.rowcount:
         day = applied_on or datetime.fromisoformat(now_utc()).date()
+        db.execute('DELETE FROM skipped_jobs WHERE job_key=?', (key,))
         db.execute('INSERT OR IGNORE INTO application_activity(job_key,applied_on) VALUES (?,?)',
                    (key, day.isoformat()))
 
@@ -225,6 +254,109 @@ def application_activity(db, first_day, last_day):
         (first_day.isoformat(), last_day.isoformat())).fetchall()
 
 
+def apply_next_jobs(db, browser_keys):
+    """Read the user's shortlist against current job and application state."""
+    return db.execute('''WITH browser AS (SELECT value AS key FROM json_each(?)),
+        saved AS (
+            SELECT key FROM browser UNION
+            SELECT o.job_key FROM job_origins o JOIN browser b ON b.key=o.external_key
+        )
+        SELECT j.key,j.company,j.title,j.location,j.url,d.deadline,
+            CASE WHEN j.provider<>'manual' OR j.matches_profile=1 THEN j.score END AS score
+        FROM jobs j LEFT JOIN job_queue_details d ON d.job_key=j.key
+        WHERE j.is_demo=0 AND j.active=1 AND j.status IN ('new','saved')
+            AND (j.status='saved' OR d.saved=1 OR j.key IN (SELECT key FROM saved))
+            AND NOT EXISTS (SELECT 1 FROM application_activity a WHERE a.job_key=j.key)
+            AND NOT EXISTS (SELECT 1 FROM skipped_jobs s WHERE s.job_key=j.key)
+        ORDER BY d.deadline IS NULL,d.deadline,score DESC,julianday(j.published) DESC,j.seen_at DESC,j.key''',
+        (json.dumps(browser_keys),)).fetchall()
+
+
+def skip_job(db, key):
+    with db:
+        changed = db.execute('''INSERT INTO skipped_jobs (job_key,skipped_at)
+            SELECT j.key,? FROM jobs j WHERE j.key=? AND j.is_demo=0 AND j.status IN ('new','saved')
+                AND NOT EXISTS (SELECT 1 FROM application_activity a WHERE a.job_key=j.key)
+            ON CONFLICT(job_key) DO UPDATE SET skipped_at=skipped_jobs.skipped_at''',
+            (now_utc(), key))
+        if changed.rowcount == 0:
+            raise KeyError(key)
+
+
+def restore_job(db, key):
+    with db:
+        db.execute('DELETE FROM skipped_jobs WHERE job_key=?', (key,))
+
+
+def list_skipped_jobs(db):
+    return db.execute('''SELECT j.key,j.company,j.title,j.location,j.url,j.active
+        FROM skipped_jobs s JOIN jobs j ON j.key=s.job_key
+        ORDER BY s.skipped_at DESC,j.company COLLATE NOCASE,j.title COLLATE NOCASE,j.key''').fetchall()
+
+
+def skipped_job_keys(db):
+    return {row[0] for row in db.execute('''SELECT job_key FROM skipped_jobs
+        UNION SELECT o.external_key FROM job_origins o JOIN skipped_jobs s ON s.job_key=o.job_key''')}
+
+
+def manual_job_key(company, title, location, identity):
+    fields = [value.casefold() for value in (company, title, location)]
+    digest = hashlib.sha256(json.dumps(identity or fields).encode('utf-8')).hexdigest()
+    return f'manual:{digest}'
+
+
+def add_manual_job(db, company, title, location, url, *, deadline=None, applied_on=None, within_transaction=False):
+    """Track a personally found job, reusing the existing record for the same posting."""
+    if url and not valid_posting_url(url):
+        raise ValueError('Use an HTTPS posting link without credentials.')
+    identity = canonical(url) if url else ''
+    key = manual_job_key(company, title, location, identity)
+    with nullcontext() if within_transaction else db:
+        if not within_transaction:
+            db.execute('BEGIN IMMEDIATE')
+        if identity:
+            existing = db.execute('''SELECT key FROM jobs WHERE is_demo=0 AND
+                (canonical_url=? OR key IN (SELECT job_key FROM job_origins WHERE link_identity=?))
+                ORDER BY active DESC,seen_at,key LIMIT 1''', (identity, identity)).fetchone()
+            if existing:
+                key = existing['key']
+        stamp = now_utc()
+        db.execute('''INSERT INTO jobs (key,provider,slug,company,title,location,url,canonical_url,
+            description,seen_at,last_seen,score,reasons,flags,matches_profile)
+            VALUES (?,'manual','personal',?,?,?,?,?,'',?,?,0,'[]','[]',0)
+            ON CONFLICT(key) DO NOTHING''', (key, company, title, location, url, identity, stamp, stamp))
+        db.execute('''INSERT INTO job_queue_details (job_key,deadline,saved) VALUES (?,?,1)
+            ON CONFLICT(job_key) DO UPDATE SET saved=1,deadline=COALESCE(excluded.deadline,job_queue_details.deadline)''',
+            (key, deadline.isoformat() if deadline else None))
+        if applied_on:
+            _mark_new_application(db, key, applied_on)
+            # Older applications may have a status but no date. Keep any date already recorded.
+            db.execute('INSERT OR IGNORE INTO application_activity(job_key,applied_on) VALUES (?,?)',
+                       (key, applied_on.isoformat()))
+        return key
+
+
+def set_job_deadline(db, key, deadline):
+    with db:
+        changed = db.execute('''INSERT INTO job_queue_details (job_key,deadline)
+            SELECT key,? FROM jobs WHERE key=? AND is_demo=0
+            ON CONFLICT(job_key) DO UPDATE SET deadline=excluded.deadline''',
+            (deadline.isoformat() if deadline else None, key))
+        if changed.rowcount == 0:
+            raise KeyError(key)
+
+
+def remove_from_queue(db, key):
+    with db:
+        changed = db.execute("""UPDATE jobs SET status=CASE WHEN status='saved' THEN 'new' ELSE status END
+            WHERE key=? AND is_demo=0""", (key,))
+        if changed.rowcount == 0:
+            raise KeyError(key)
+        db.execute('UPDATE job_queue_details SET saved=0 WHERE job_key=?', (key,))
+        aliases = db.execute('SELECT external_key FROM job_origins WHERE job_key=?', (key,))
+        return [key, *(row['external_key'] for row in aliases)]
+
+
 def set_application_outcome(db, key, status):
     if status not in APPLICATION_STATUSES:
         raise ValueError('Invalid application outcome')
@@ -244,9 +376,9 @@ def update_note(db, key, value):
 
 
 def pending_for_channel(db, channel, minimum, limit=200):
-    return db.execute('''SELECT j.* FROM jobs j
+    return db.execute('''SELECT j.* FROM matching_jobs j
         LEFT JOIN deliveries d ON j.key=d.job_key AND d.channel=?
-        WHERE d.job_key IS NULL AND j.active=1 AND j.matches_profile=1 AND j.is_demo=0 AND j.notifiable=1
+        WHERE d.job_key IS NULL AND j.active=1 AND j.is_demo=0 AND j.notifiable=1
           AND j.score>=? AND j.status NOT IN ('archived','rejected')
           AND NOT EXISTS (SELECT 1 FROM notification_attempts n
               WHERE n.mode='immediate' AND n.channel=? AND n.item=j.key AND n.status<>'retryable')

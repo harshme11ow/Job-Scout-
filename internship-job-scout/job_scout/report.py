@@ -13,7 +13,7 @@ def h(value):
     return html.escape(str(value), quote=True)
 
 
-def _job_cards(rows, live, initially_hidden=False, assessments=None):
+def _job_cards(rows, live, initially_hidden=False, assessments=None, skipped_keys=()):
     cards = []
     hidden = ' hidden' if initially_hidden else ''
     for row in rows:
@@ -26,7 +26,12 @@ def _job_cards(rows, live, initially_hidden=False, assessments=None):
         date = posting_date_label(row["provider"], row["published"])
         analysis = _assessment_html((assessments or {}).get(row["key"]))
         link = _posting_link(row["url"])
-        save_button = '' if row["is_demo"] else '<button class="save" type="button" hidden>Save internship</button>'
+        save_button = '' if row["is_demo"] else '<button class="save save-shortlist" type="button" hidden>Save internship</button>'
+        skip_button = ''
+        if live and not initially_hidden and not row['is_demo'] and row['status'] != 'archived':
+            skip_hidden = ' hidden' if row['status'] in APPLICATION_STATUSES else ''
+            skip_button = f'<button class="save skip-job" type="button"{skip_hidden}>Skip</button>'
+        skip_badge = ' · Skipped' if row['key'] in skipped_keys else ''
         application_button = ''
         if live and not row["is_demo"]:
             applied = row["status"] in APPLICATION_STATUSES
@@ -36,12 +41,12 @@ def _job_cards(rows, live, initially_hidden=False, assessments=None):
           <div class="job-head"><div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
           <div class="score" aria-label="Deterministic score">{row['score']}<span>/100</span></div></div>
           <div class="meta">📍 <span class="location">{h(row['location'])}</span> &nbsp; · &nbsp; {h(row['provider'].title())} &nbsp; · &nbsp;
-           <span class="status">{h(badge_text)}</span></div>
+           <span class="status">{h(badge_text)}</span>{skip_badge}</div>
           <div class="meta posted">{h(date)}</div>
           <p>{h(desc)}{'…' if len(row['description'])>380 else ''}</p>
           <details><summary>Why it matched + items to verify</summary><ul>{why}</ul>{notices}</details>
           {analysis}
-          <footer><div class="job-actions">{link}{save_button}{application_button}</div>
+          <footer><div class="job-actions">{link}{save_button}{application_button}{skip_button}</div>
           <code>{h(row['key'])}</code></footer></article>''')
     return ''.join(cards)
 
@@ -201,6 +206,21 @@ def _report_style():
     .calendar-day.future{color:var(--muted);border-color:transparent}
     .activity-jobs{margin:8px 0 0;padding-left:22px}
     .activity-jobs li{margin:5px 0}
+    .queue-panel{margin:16px 0}.queue-panel h2,.queue-group h2{margin:0 0 10px}
+    .queue-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}
+    .queue-form label,.queue-deadline label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+    .queue-form input,.queue-deadline input{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+    .queue-group{margin-top:22px}.queue-card form{margin:0}
+    .queue-deadline{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+    .queue-panel a{color:var(--accent)}
+    .application-details .queue-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+    .application-details .notes{grid-column:1/-1}
+    .application-details textarea{width:100%;min-height:96px;resize:vertical;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+    #scout-sync:not([data-ready]) ~ * .application-details textarea,#scout-sync:not([data-ready]) ~ * .application-details input{pointer-events:none;opacity:.7}
+    .skip-undo{padding:3px 8px;margin-left:3px}
+    .skipped-list{display:grid;gap:8px;padding:0;list-style:none}
+    .skipped-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+    .skipped-list form{flex-shrink:0}
     [hidden]{display:none!important}
     @media(max-width:760px){.jobs{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar input[type="search"]{min-width:100%}}
     '''
@@ -217,25 +237,67 @@ def _report_page(title, content, script=''):
 def _navigation(current):
     links = []
     for path, label in (('/', 'Internship matches'), ('/saved', 'Saved jobs'),
-                        ('/applications', 'Applications'), ('/activity', 'Application activity')):
+                        ('/apply-next', 'Apply Next'), ('/applications', 'Applications'),
+                        ('/activity', 'Application activity')):
         active = ' aria-current="page"' if path == current else ''
         links.append(f'<a href="{path}"{active}>{label}</a>')
     return f'<nav class="page-nav" aria-label="Job Scout pages">{"".join(links)}</nav>'
 
 
-def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
+SAVED_STORAGE_SCRIPT = '''
+    const storageKey = 'job-scout:saved:v1';
+    function readSaved() {
+        if (window.scoutSync) return window.scoutSync.saved();
+        const entries = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        return new Map(entries.filter(entry => Array.isArray(entry) &&
+            typeof entry[0] === 'string' && typeof entry[1]?.title === 'string'));
+    }
+    '''
+
+
+SKIP_UNDO_SCRIPT = '''
+    function showSkipUndo(status, key, restored) {
+        const undo = document.createElement('button');
+        undo.type = 'button';
+        undo.className = 'save skip-undo';
+        undo.textContent = 'Undo';
+        const description = document.createTextNode('Job skipped. ');
+        status.replaceChildren(description, undo);
+        undo.focus();
+        undo.addEventListener('click', async () => {
+            undo.disabled = true;
+            try {
+                const body = new URLSearchParams({job: key});
+                const response = await fetch('/jobs/restore', {method: 'POST', body});
+                if (!response.ok) throw Error();
+                status.textContent = 'Job restored.';
+                restored();
+            } catch {
+                description.data = 'Could not restore the job. ';
+                undo.disabled = false;
+            }
+        });
+    }
+    '''
+
+
+def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *, skipped_keys=()):
     live = scan_revision is not None or saved_page
-    cards = _job_cards(rows, live, initially_hidden=saved_page, assessments=(telemetry or {}).get('assessments'))
+    if live and not saved_page:
+        rows = [row for row in rows if row['key'] not in skipped_keys]
+    cards = _job_cards(rows, live, initially_hidden=saved_page, assessments=(telemetry or {}).get('assessments'),
+                       skipped_keys=skipped_keys)
     interviewed = sum(row["status"] == "interview" for row in rows)
     average = round(sum(row["score"] for row in rows)/len(rows)) if rows else 0
-    script = '''
+    script = SAVED_STORAGE_SCRIPT + '''
     const input = document.getElementById('filter');
     const min = document.getElementById('min');
     const savedOnly = document.getElementById('saved-only');
+    const skippedKeys = new Set(JSON.parse(document.getElementById('skip-state')?.dataset.keys || '[]'));
+    const savedPage = savedOnly.dataset.savedPage === 'true';
     const history = document.getElementById('saved-history');
     const message = document.getElementById('save-message');
     const emptyReport = document.getElementById('empty-report');
-    const storageKey = 'job-scout:saved:v1';
     const cards = [...document.querySelectorAll('[data-key]')].map(card => ({
         card,
         key: card.dataset.key,
@@ -248,18 +310,17 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
             published: card.dataset.posted,
             url: card.querySelector('footer a')?.href || ''
         },
-        button: card.querySelector('.save:not(.application-toggle)')
+        button: card.querySelector('.save-shortlist')
     }));
     const reportKeys = new Set(cards.map(({key}) => key));
     let saved = new Map();
 
-    function readSaved() {
-        const entries = JSON.parse(localStorage.getItem(storageKey) || '[]');
-        return new Map(entries.filter(entry => Array.isArray(entry) &&
-            typeof entry[0] === 'string' && typeof entry[1]?.title === 'string'));
-    }
 
     function toggleSaved(key, job) {
+        if (window.scoutSync) {
+            window.scoutSync.enqueue(key,{saved:!saved.has(key)});
+            return;
+        }
         try {
             const updated = readSaved();
             if (updated.has(key)) updated.delete(key);
@@ -294,6 +355,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
         title.textContent = job.title;
         const meta = document.createElement('p');
         meta.textContent = [job.company, job.location, job.date, job.score + '/100'].join(' · ');
+        if (skippedKeys.has(key)) meta.textContent += ' · Skipped';
         const footer = document.createElement('footer');
         if (typeof job.url === 'string' && validJobLink(job.url)) {
             const link = document.createElement('a');
@@ -319,11 +381,12 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
         for (const {card, key, job, button} of cards) {
             const isSaved = saved.has(key);
             if (button) button.textContent = isSaved ? 'Remove from saved' : 'Save internship';
-            card.hidden = !matches(job, query) || (savedOnly.checked && !isSaved);
+            card.hidden = (!savedPage && skippedKeys.has(key)) || !matches(job, query) ||
+                (savedOnly.checked && !isSaved);
             if (!card.hidden) visible++;
         }
         const older = savedOnly.checked ? [...saved].filter(([key, job]) =>
-            !reportKeys.has(key) && matches(job, query)) : [];
+            !reportKeys.has(key) && (savedPage || !skippedKeys.has(key)) && matches(job, query)) : [];
         older.sort(([, a], [, b]) => b.score - a.score ||
             (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
         history.hidden = !older.length;
@@ -352,9 +415,31 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     } catch {
         message.textContent = 'Saving requires browser storage. Open the dashboard in a regular browser window.';
     }
+    document.addEventListener('scout-sync-ready', () => { saved = readSaved(); update(); });
     input.addEventListener('input', update);
     min.addEventListener('change', update);
     savedOnly.addEventListener('change', update);
+    if (window.scoutSync && !document.querySelector('[data-scan-revision]')) {
+        const filters = window.history.state?.scoutFilters;
+        if (filters) {
+            input.value = filters.query;
+            min.value = filters.min;
+        }
+    }
+    const exportBookmarks = document.getElementById('export-browser-shortlist');
+    if (window.scoutSync) document.getElementById('saved-label').textContent = 'Saved on the server';
+    if (exportBookmarks) {
+        exportBookmarks.hidden = Boolean(window.scoutSync);
+        exportBookmarks.addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify([...readSaved()])], {type:'application/json'});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'job-scout-shortlist.json';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url),1000);
+        });
+    }
     const employerSearch = document.getElementById('employer-search');
     if (employerSearch) {
         const employers = [...document.querySelectorAll('[data-employer]')];
@@ -458,15 +543,43 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
         '''
 
     if live:
-        script += '''
+        script += SKIP_UNDO_SCRIPT + '''
         const applicationMessage = document.getElementById('application-message');
         for (const {card, key} of cards) {
+            const skip = card.querySelector('.skip-job');
+            if (skip) skip.addEventListener('click', async () => {
+                if (window.scoutSync) {
+                    window.scoutSync.enqueue(key,{skipped:true});
+                    return;
+                }
+                skip.disabled = true;
+                try {
+                    const body = new URLSearchParams({job: key});
+                    const response = await fetch('/jobs/skip', {method: 'POST', body});
+                    if (!response.ok) throw Error();
+                    skippedKeys.add(key);
+                    update();
+                    showSkipUndo(applicationMessage, key, () => {
+                        skippedKeys.delete(key);
+                        update();
+                        skip.focus();
+                    });
+                } catch {
+                    applicationMessage.textContent = 'Could not skip the job. Try again.';
+                } finally {
+                    skip.disabled = false;
+                }
+            });
             const button = card.querySelector('.application-toggle');
             if (!button) continue;
             button.addEventListener('click', async () => {
+                const applied = button.dataset.applied !== 'true';
+                if (window.scoutSync) {
+                    window.scoutSync.enqueue(key,{status:applied ? 'applied' : 'new'});
+                    return;
+                }
                 button.disabled = true;
                 applicationMessage.textContent = '';
-                const applied = button.dataset.applied !== 'true';
                 try {
                     const body = new URLSearchParams({job: key, value: applied ? 'yes' : 'no'});
                     const response = await fetch('/applications/mark', {method: 'POST', body});
@@ -480,6 +593,8 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
                     badge.textContent = result.status.toUpperCase();
                     button.dataset.applied = String(applied);
                     button.textContent = applied ? 'Mark as not applied' : 'Mark as applied';
+                    if (skip) skip.hidden = applied;
+                    if (applied && skippedKeys.delete(key)) update();
                     applicationMessage.textContent = applied ? 'Marked as applied.' : 'Marked as not applied.';
                 } catch {
                     applicationMessage.textContent = 'Could not update the application. Try again.';
@@ -493,20 +608,22 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     subtitle = '' if saved_page else '<div class="subtitle">Postings matched to your target term, class year, and degree. Read the eligibility flags before applying.</div>'
     summary = f'''<section class="kpis"><div class="kpi"><b>{len(rows)}</b><span>Tracked opportunities</span></div>
     <div class="kpi"><b>{average}</b><span>Average relevance</span></div>
-    <div class="kpi"><b id="saved-count">0</b><span>Saved in this browser</span></div>
+    <div class="kpi"><b id="saved-count">0</b><span id="saved-label">Saved in this browser</span></div>
     <div class="kpi"><b id="interview-count">{interviewed}</b><span>Interviews</span></div></section>'''
     if saved_page:
-        summary = '<p class="subtitle"><span id="saved-count">0</span> saved in this browser</p>'
-    saved_filter = '<input type="checkbox" id="saved-only" checked hidden>' if saved_page else (
+        summary = ('<p class="subtitle"><span id="saved-count">0</span> <span id="saved-label">saved in this browser</span></p>'
+                   '<button class="save" type="button" id="export-browser-shortlist" hidden>Export browser shortlist</button>')
+    saved_filter = '<input type="checkbox" id="saved-only" checked hidden data-saved-page="true">' if saved_page else (
         '<label class="saved-filter"><input type="checkbox" id="saved-only" disabled> Saved only</label>'
     )
-    empty_report = '' if saved_page else '<p id="empty-report">No jobs found yet. Run a scan in your VS Code terminal.</p>'
+    empty_report = '' if saved_page else '<p id="empty-report">No jobs to show. Check your filters or run a scan.</p>'
+    skip_state = f'<span id="skip-state" data-keys="{h(json.dumps(sorted(skipped_keys)))}" hidden></span>' if live else ''
     page = f'''<header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
     <h1>{title}</h1>{subtitle}{_navigation('/saved' if saved_page else '/') if live else ''}</header>
     {scan_controls}{_telemetry_html(telemetry) if not saved_page else ''}
     {_coverage_html((telemetry or {}).get('coverage')) if not saved_page else ''}{summary}
     <div class="bar"><input type="search" aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…"><select id="min" aria-label="Minimum match score"><option value="0">All scores</option><option value="40">40+</option><option value="60">60+</option><option value="80">80+</option></select>{saved_filter}<span id="count" role="status"></span></div>
-    <p id="save-message" class="subtitle" role="status"></p>
+    <p id="save-message" class="subtitle" role="status"></p>{skip_state}
     {'<p id="application-message" class="subtitle" role="status"></p>' if live else ''}
     <section class="jobs">{cards or empty_report}</section>
     <p id="empty-saved" class="subtitle" hidden></p>
@@ -515,7 +632,26 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None):
     return _report_page(title, page, script)
 
 
-def applications_html(rows, updated=False, *, today=None, date_updated=False):
+def _application_details(row, saved):
+    key = h(row['key'])
+    expanded = ' open' if saved else ''
+    feedback = '<p class="meta" role="status">Application details saved.</p>' if saved else ''
+    return f'''<details class="application-details"{expanded}>
+      <summary>Application details</summary>
+      <form method="post" action="/applications/details">
+        <input type="hidden" name="job" value="{key}">
+        <div class="queue-form">
+          <label>Confirmation number<input name="confirmation" maxlength="200" value="{h(row['confirmation'])}"></label>
+          <label>Recruiter name<input name="recruiter" maxlength="200" value="{h(row['recruiter'])}"></label>
+          <label class="notes">Personal notes<textarea name="notes" rows="4">
+{h(row['notes'])}</textarea></label>
+        </div>
+        <button class="save" type="submit">Save application details</button>{feedback}
+      </form>
+    </details>'''
+
+
+def applications_html(rows, updated=False, *, today=None, date_updated=False, details_updated=''):
     cards = []
     for row in rows:
         options = []
@@ -535,14 +671,15 @@ def applications_html(rows, updated=False, *, today=None, date_updated=False):
             <label>Application date<input type="date" name="value" value="{h(row['applied_on'] or '')}"
                 max="{today.isoformat()}" required></label>
             <button class="save" type="submit">Save application date</button></form>'''
-        cards.append(f'''<article class="job">
+        details = _application_details(row, row['key'] == details_updated)
+        cards.append(f'''<article class="job" id="application-{h(row['key'])}">
         <div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
         <div class="meta">{h(row['location'])}</div>{availability}
         <form class="outcome-form" method="post" action="/applications/outcome">
         <input type="hidden" name="job" value="{h(row['key'])}">
         <label>Outcome<select name="value">{''.join(options)}</select></label>
         <button class="save" type="submit">Update outcome</button></form>
-        {date_form}<footer>{_posting_link(row['url'])}
+        {date_form}{details}<footer>{_posting_link(row['url'])}
         <form method="post" action="/applications/undo">
         <input type="hidden" name="job" value="{h(row['key'])}">
         <input type="hidden" name="value" value="no">
@@ -636,6 +773,192 @@ def application_activity_html(rows, selected, today):
     <section class="kpi activity-summary"><h2>Applications for {h(_day_label(selected))}</h2>{history}
     <p class="meta">Add or correct application dates on the <a href="/applications">Applications</a> page.</p></section>'''
     return _report_page('Application activity', page)
+
+
+def _queue_card(row, today):
+    key = h(row['key'])
+    fit = f"{row['score']}/100 fit" if row['score'] is not None else 'Fit unscored'
+    deadline = row['deadline'] or ''
+    if deadline:
+        deadline_label = _day_label(date.fromisoformat(deadline))
+        if deadline == today.isoformat():
+            deadline_label += ' (today)'
+        elif deadline < today.isoformat():
+            deadline_label += ' (passed)'
+    else:
+        deadline_label = 'Deadline unknown'
+    location = f" · {h(row['location'])}" if row['location'] else ''
+    return f'''<article class="job queue-card">
+    <div><div class="company">{h(row['company'])}</div><h3>{h(row['title'])}</h3></div>
+    <p>{h(fit)}{location}</p><p>{h(deadline_label)}</p>
+    <form class="queue-deadline" action="/apply-next/deadline" method="post">
+      <input type="hidden" name="job" value="{key}">
+      <label>Posted deadline<input type="date" name="deadline" value="{h(deadline)}"></label>
+      <button class="save" type="submit">Save deadline</button>
+    </form>
+    <footer><div class="job-actions">{_posting_link(row['url'])}
+    <form action="/applications/mark" method="post">
+      <input type="hidden" name="job" value="{key}"><input type="hidden" name="value" value="yes">
+      <button class="save" type="submit">Mark as applied</button>
+    </form>
+    {_skip_form(row['key'])}
+    <form action="/apply-next/remove" method="post">
+      <input type="hidden" name="job" value="{key}">
+      <button class="save" type="submit">Remove from queue</button>
+    </form></div></footer></article>'''
+
+
+def _skip_form(key, *, restore=False):
+    path, label = ('/jobs/restore', 'Restore') if restore else ('/jobs/skip', 'Skip')
+    return f'''<form action="{path}" method="post">
+      <input type="hidden" name="job" value="{h(key)}">
+      <button class="save" type="submit">{label}</button>
+    </form>'''
+
+
+def _skipped_section(rows):
+    items = []
+    for row in rows:
+        title = h(row['title'])
+        if valid_posting_url(row['url']):
+            title = f'<a href="{h(row["url"])}" target="_blank" rel="noopener noreferrer">{title}</a>'
+        meta = ' · '.join(filter(None, (row['company'], row['location'], '' if row['active'] else 'Posting closed')))
+        items.append(f'<li><div>{title}<div class="meta">{h(meta)}</div></div>'
+                     f'{_skip_form(row["key"], restore=True)}</li>')
+    content = f'<ul class="skipped-list">{"".join(items)}</ul>' if items else '<p>No skipped jobs yet.</p>'
+    return f'''<details class="kpi queue-panel" id="skipped-jobs">
+    <summary>Skipped jobs ({len(rows)})</summary>{content}</details>'''
+
+
+def queue_results_html(rows, today, applied, *, skipped=()):
+    remaining = max(0, APPLICATION_DAILY_GOAL - applied)
+    active, past = [], []
+    for row in rows:
+        if row['deadline'] and row['deadline'] < today.isoformat():
+            past.append(row)
+        else:
+            active.append(row)
+    sections = []
+    for title, group in (("Today's picks", active[:remaining]), ("Your queue", active[remaining:]),
+                         ("Past deadline", past)):
+        if group:
+            cards = ''.join(_queue_card(row, today) for row in group)
+            sections.append(f'<section class="queue-group"><h2>{title}</h2><div class="jobs">{cards}</div></section>')
+    empty = '<p class="subtitle">Save an internship or add a job to build your queue.</p>' if not rows else ''
+    return f'''<section class="kpi queue-panel" aria-label="Daily goal">
+    <b>{remaining} remaining today</b>
+    <span>{applied} of {APPLICATION_DAILY_GOAL} applications logged · <a href="/activity">View activity</a></span>
+    <progress class="activity-progress" aria-label="Daily application goal"
+        max="{APPLICATION_DAILY_GOAL}" value="{min(applied, APPLICATION_DAILY_GOAL)}"></progress>
+    </section>{empty}{''.join(sections)}{_skipped_section(skipped)}'''
+
+
+def apply_next_html(today):
+    page = f'''<header><h1>Apply Next</h1>{_navigation('/apply-next')}</header>
+    <details class="kpi queue-panel" id="add-job">
+      <summary>Add a job by hand</summary>
+      <form id="manual-job" action="/apply-next/add" method="post">
+        <div class="queue-form">
+          <label>Company<input name="company" maxlength="200" required></label>
+          <label>Job title<input name="title" maxlength="200" required></label>
+          <label>Location (optional)<input name="location" maxlength="200"></label>
+          <label>Posting URL (optional)<input type="url" name="url" maxlength="2048" placeholder="https://"></label>
+          <label>Posted deadline (optional)<input type="date" name="deadline"></label>
+          <label>Application date (if you already applied)<input type="date" name="applied_on" max="{today.isoformat()}"></label>
+        </div>
+        <button class="save" type="submit">Save job</button>
+      </form>
+    </details>
+    <p class="subtitle" id="queue-message" role="status"></p>
+    <p class="subtitle" id="queue-storage"></p>
+    <div id="queue-results" aria-busy="true"><p>Loading your queue…</p></div>
+    <noscript><p>Enable JavaScript to load your browser's shortlist and update the queue.</p></noscript>'''
+    script = SAVED_STORAGE_SCRIPT + SKIP_UNDO_SCRIPT + '''
+    const results = document.getElementById('queue-results');
+    const message = document.getElementById('queue-message');
+    const storage = document.getElementById('queue-storage');
+    const manual = document.getElementById('manual-job');
+    let requestId = 0;
+
+    async function loadQueue() {
+        if (window.scoutSync && !window.scoutSync.isReady()) return;
+        const current = ++requestId;
+        let keys = [];
+        try {
+            keys = [...readSaved().keys()].filter(key => key.length > 0 && key.length <= 512);
+            storage.textContent = keys.length > 2000 ? 'Showing the 2,000 most recently saved jobs in this browser.' : '';
+        } catch {
+            storage.textContent = 'Browser shortlist unavailable. Jobs saved through this queue are still available.';
+        }
+        results.setAttribute('aria-busy', 'true');
+        try {
+            const response = await fetch('/apply-next/data', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(keys.slice(-2000))
+            });
+            if (!response.ok) throw Error();
+            const html = await response.text();
+            if (current === requestId) {
+                const previous = document.getElementById('skipped-jobs');
+                const linked = !previous && location.hash === '#skipped-jobs';
+                const wasOpen = previous?.open || linked;
+                results.innerHTML = html;
+                const skipped = document.getElementById('skipped-jobs');
+                skipped.open = wasOpen;
+                if (linked) skipped.scrollIntoView();
+            }
+        } catch {
+            if (current === requestId) message.textContent = 'Could not load your queue. Reload to try again.';
+        } finally {
+            if (current === requestId) results.setAttribute('aria-busy', 'false');
+        }
+    }
+
+    async function updateQueue(event) {
+        event.preventDefault();
+        const form = event.target;
+        const button = event.submitter || form.querySelector('button');
+        button.disabled = true;
+        message.textContent = '';
+        try {
+            const body = new URLSearchParams(new FormData(form));
+            const response = await fetch(form.action, {method: 'POST', body});
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw Error(result.message || 'Could not update the job. Try again.');
+            if (result.removed_keys) {
+                const saved = readSaved();
+                let changed = false;
+                for (const key of result.removed_keys) {
+                    if (saved.delete(key)) changed = true;
+                }
+                if (changed) localStorage.setItem(storageKey, JSON.stringify([...saved]));
+            }
+            if (form === manual) {
+                form.reset();
+                document.getElementById('add-job').open = false;
+                if (window.scoutSync) window.scoutSync.poll();
+            }
+            if (form.getAttribute('action') === '/jobs/skip') {
+                showSkipUndo(message, body.get('job'), loadQueue);
+            } else {
+                message.textContent = result.message || 'Application recorded.';
+            }
+        } catch (error) {
+            message.textContent = error.message || 'Could not update the job. Try again.';
+        } finally {
+            button.disabled = false;
+            await loadQueue();
+        }
+    }
+
+    manual.addEventListener('submit', updateQueue);
+    results.addEventListener('submit', updateQueue);
+    window.addEventListener('pageshow', loadQueue);
+    document.addEventListener('scout-sync-ready', loadQueue);
+    window.addEventListener('storage', event => {
+        if (event.key === storageKey || event.key === null) loadQueue();
+    });
+    '''
+    return _report_page('Apply Next', page, script)
 
 
 def render(rows, destination, telemetry=None):

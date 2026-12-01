@@ -39,6 +39,10 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 | `job_scout/analysis.py` | Tool-free structured assessments, evidence checks, cache, budget reservations, and usage summaries |
 | `job_scout/scheduling.py` | Platform-neutral scheduling policy and per-database process lock |
 | `job_scout/v2_schema.py` | Additive scan, AI, and notification tables |
+| `job_scout/server.py` | Optional loopback FastAPI service and private Tailscale Serve identity checks |
+| `job_scout/sync_store.py`, `job_scout/sync_tools.py` | Field revisions, operation receipts, verified backups, and explicit shortlist imports |
+| `job_scout/sync.js` | Same-origin autosave, durable browser drafts, conflict resolution, and polling |
+| `deploy/pi/` | Systemd dashboard, scan, and backup units, installation script, and private deployment guide |
 | `job_scout/report.py` | Self-contained, offline HTML dashboard; safely escapes job-feed text |
 | `config/sources.json` | Employer directory, access evidence, scan policy, and verification state |
 | `config/profile.json` | Summer/year, skills/interests, preferred states, relocation preference |
@@ -90,7 +94,8 @@ The default immediate threshold is 75 and the daily digest threshold is 55 in `c
 9. **Conservative networking:** use public read-only HTTPS job APIs, reasonable timeouts, bounded response sizes, and modest request concurrency. Do not quietly add tracking/telemetry, scraping proxies, cookie capture, or auth flows.
 10. **Eligibility requires verification.** Preserve configurable Georgia, Southeast, nationwide, hybrid, remote, and international or unknown classification. Flag unstated dates, qualifications, and work authorization. Keep deterministic ranking independent of optional AI.
 11. **AI is opt-in.** Assess only queued or explicitly requested jobs, disable tools, validate quoted evidence, and reserve spending before every attempt. Cache by job, content, profile, prompt, model, and stage. Keep ambiguous charges reserved and preserve deterministic scans when AI fails.
-12. **Scheduling is explicit.** Share the scan and delivery lock across manual scans, the live dashboard, watch mode, and scheduler ticks. Keep OS task installation and removal user-initiated.
+12. **Shared tracking uses the Pi database.** Execute all SQLite access on the authoritative host. Keep the shared service on loopback, require a configured Serve login in Pi mode, validate Host and write Origin, and avoid CORS on the tracking API. Check field-group revisions inside the write transaction and record operation IDs. Verify an SQLite snapshot before schema migration. Protect notes, browser drafts, and backup files as private data.
+13. **Scheduling is explicit.** Share the scan and delivery lock across manual scans, the live dashboard, watch mode, and scheduler ticks. Keep OS task installation and removal user-initiated.
 
 ## 6. Common change recipes
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=Run due Job Scout scans and notifications
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=job-scout
+Group=job-scout
+WorkingDirectory=/opt/job-scout
+StateDirectory=job-scout
+StateDirectoryMode=0700
+EnvironmentFile=/etc/job-scout/server.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Type=oneshot
+BindPaths=/var/lib/job-scout:/opt/job-scout/data
+ExecStart=/opt/job-scout/.venv/bin/python -m job_scout --db /var/lib/job-scout/jobs.sqlite3 tick

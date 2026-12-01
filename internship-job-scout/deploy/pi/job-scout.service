@@ -1,0 +1,24 @@
+[Unit]
+Description=Private Internship Job Scout dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=job-scout
+Group=job-scout
+WorkingDirectory=/opt/job-scout
+StateDirectory=job-scout
+StateDirectoryMode=0700
+EnvironmentFile=/etc/job-scout/server.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Restart=on-failure
+RestartSec=5s
+ExecStart=/opt/job-scout/.venv/bin/python -m job_scout.server --require-private --db /var/lib/job-scout/jobs.sqlite3
+
+[Install]
+WantedBy=multi-user.target

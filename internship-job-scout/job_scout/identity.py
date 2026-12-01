@@ -44,6 +44,10 @@ def existing_key(db, source, job):
         ORDER BY j.seen_at,j.key LIMIT 1""", (identity, normalized(job.requisition_id), normalized(job.requisition_id))).fetchone()
     if row:
         return row[0]
+    manual = db.execute("""SELECT key FROM jobs WHERE provider='manual' AND canonical_url=?
+        ORDER BY seen_at,key LIMIT 1""", (identity,)).fetchone()
+    if manual:
+        return manual[0]
     requisition = normalized(job.requisition_id)
     if not requisition or not normalized(job.location) or not normalized(job.title):
         return job.key

@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .venv/
 .env
+*.sqlite3*
+job-scout-shortlist*.json
