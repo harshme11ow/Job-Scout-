@@ -29,6 +29,8 @@ uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 
 **Alternative:** double-click `START_SCOUT_WINDOWS.bat` to open the live dashboard. Keep its terminal open while using it.
 
+If the launcher cannot find a working Python 3.11 or newer, install it from the [official Windows downloads page](https://www.python.org/downloads/windows/), then reopen PowerShell and run the setup commands above. The Microsoft Store shortcut may appear on a Windows machine before Python has been installed.
+
 Click **Scan now** to check eligible employer feeds. Source-specific intervals and temporary suspension limit repeated requests. Turn on **Auto-scan** to scan immediately and every 60 minutes while the program is running. Turning it off prevents future automatic scans and lets any current scan finish. The dashboard shows its latest data refresh time and names any employer boards that failed. Use `dashboard --live --open --every-minutes 30` for a different interval of at least 15 minutes.
 
 Auto-scan starts off each time you launch the dashboard. These scans check the feeds and refresh results in the browser. Alerts run through `scan --notify --report`, `watch`, or the scheduler task. The task and application use the same database lock.
