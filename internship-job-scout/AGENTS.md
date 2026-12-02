@@ -22,6 +22,8 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 - Use `pathlib.Path`, UTC timestamps for persisted events, parameterized SQL, and explicit JSON encoding/decoding.
 - Do not commit or overwrite user state in `data/`; it contains the SQLite database, statuses, personal notes, dashboards, exports, and alert history. `data/`, `.venv/`, `.env`, and `__pycache__/` are Git-ignored.
 - Never hard-code or log credentials, API keys, personal email addresses, or private notes. Use `JOB_SCOUT_SMTP_USER`, `JOB_SCOUT_SMTP_PASSWORD`, `OPENAI_API_KEY`, `PUSHOVER_USER_KEY`, and `PUSHOVER_APP_TOKEN` in the environment for credentials. Keep them out of config, logs, fixtures, and source control.
+- Production is HarshyPi. Follow [the Pi deployment guide](deploy/pi/README.md) and deploy with `deploy/pi/Deploy.ps1`. The systemd services use `/opt/job-scout/current`, persistent settings in `/etc/job-scout`, and one database in `/var/lib/job-scout`. Keep deploy archives restricted to the allowlisted source and first-install settings. Preserve the private Tailscale Serve origin and login checks.
+- Only the Pi's systemd tick timer schedules production scans. Use a disposable database for tests and leave production notification providers and tracking records alone during verification. Daily verified snapshots live in `~/backups/job-scout/`.
 
 ## 3. Repository map
 

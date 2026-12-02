@@ -45,7 +45,7 @@ py -3 -m job_scout scan --notify --report --alert-on-first-scan
 
 ## Private dashboard and synchronization
 
-Run the optional FastAPI dashboard for shared tracking. It uses the same Python scanner, SQLite records, dashboard pages, and daily statistics. On Raspberry Pi, follow the [private deployment and migration guide](deploy/pi/README.md) for Tailscale, systemd, shortlist import, and off-device backups.
+For shared tracking on HarshyPi, open the [private Tailscale dashboard](https://harshypi.taildac125.ts.net/) from either computer. The Pi runs the scanner, hosts the authoritative SQLite database, and keeps the schedule when Windows is off. See the [Pi deployment and recovery guide](deploy/pi/README.md) for redeployment, data migration, service management, and backups.
 
 ### Develop on Windows
 
@@ -285,5 +285,5 @@ internship-job-scout/
 - A board's first V2 scan establishes a fresh baseline. Listings recorded previously or on that baseline stay available in SQLite, and bounded analysis backfill is available on request.
 - It tracks **new job IDs** and stores changes to existing postings, but currently does not send alerts for text edits or reopened requisitions.
 - Notification balloons aren't guaranteed to appear due to Windows notification settings; an email SMTP account requires setup.
-- The app runs only on your machine; if you want truly 24/7 monitoring when the PC is off, it would need a separately hosted version.
+- Local Windows mode requires a running Windows computer. Use the private Pi dashboard for unattended monitoring.
 - This software does **not** generate resumes, write applications, fill forms, or apply to jobs. It's intentionally limited to **finding, tracking, and notifying**.

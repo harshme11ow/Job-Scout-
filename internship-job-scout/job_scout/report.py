@@ -281,7 +281,8 @@ SKIP_UNDO_SCRIPT = '''
     '''
 
 
-def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *, skipped_keys=()):
+def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *, skipped_keys=(),
+                   managed_schedule=False):
     live = scan_revision is not None or saved_page
     if live and not saved_page:
         rows = [row for row in rows if row['key'] not in skipped_keys]
@@ -452,10 +453,13 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
     '''
     scan_controls = ''
     if scan_revision is not None and not saved_page:
+        auto_control = '' if managed_schedule else (
+            '<label><input id="auto-scan" type="checkbox" disabled> Auto-scan'
+            '<span id="scan-interval"></span></label>')
         scan_controls = f'''
         <section class="scan-controls" aria-label="Scan controls" data-scan-revision="{scan_revision}">
         <div class="scan-actions"><button class="save" id="scan-now" type="button" disabled>Scan now</button>
-        <label><input id="auto-scan" type="checkbox" disabled> Auto-scan<span id="scan-interval"></span></label></div>
+        {auto_control}</div>
         <p id="scan-status" role="status">Checking scanner status…</p>
         <p id="scan-refresh"></p><p id="scan-next" hidden></p></section>'''
         script += '''
@@ -476,13 +480,14 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
 
         let requesting = false;
         let requestId = 0;
+        let scannerRunning = false;
         async function syncScanner(action) {
             if (requesting && !action) return;
             const currentRequest = ++requestId;
             requesting = true;
             if (action) {
                 scanButton.disabled = true;
-                autoScan.disabled = true;
+                if (autoScan) autoScan.disabled = true;
             }
             try {
                 const response = await fetch(action || '/scan/status', {
@@ -498,10 +503,13 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
                     location.reload();
                     return;
                 }
-                autoScan.checked = state.auto;
-                autoScan.disabled = false;
+                if (autoScan) {
+                    autoScan.checked = state.auto;
+                    autoScan.disabled = false;
+                    intervalLabel.textContent = ' every ' + state.interval_minutes + ' minutes';
+                }
+                scannerRunning = state.running;
                 scanButton.disabled = state.running;
-                intervalLabel.textContent = ' every ' + state.interval_minutes + ' minutes';
                 let summary = 'Ready to scan.';
                 if (state.running) {
                     summary = 'Checking employer boards…';
@@ -528,18 +536,22 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
                     : '';
             } catch {
                 if (currentRequest !== requestId) return;
-                scanStatus.textContent = 'Scanner disconnected. Keep the live dashboard terminal open.';
+                scanStatus.textContent = 'Scanner disconnected. Reconnect to the dashboard to try again.';
                 scanButton.disabled = true;
-                autoScan.disabled = true;
+                if (autoScan) autoScan.disabled = true;
             } finally {
                 if (currentRequest === requestId) requesting = false;
             }
         }
 
         scanButton.addEventListener('click', () => syncScanner('/scan/now'));
-        autoScan.addEventListener('change', () => syncScanner('/scan/auto/' + (autoScan.checked ? 'on' : 'off')));
+        autoScan?.addEventListener('change', () => syncScanner('/scan/auto/' + (autoScan.checked ? 'on' : 'off')));
         syncScanner();
-        setInterval(syncScanner, 3000);
+        setInterval(() => { if (!document.hidden && (autoScan || scannerRunning)) syncScanner(); }, 3000);
+        if (!autoScan) {
+            setInterval(() => { if (!document.hidden && !scannerRunning) syncScanner(); }, 30000);
+            window.addEventListener('online', () => syncScanner());
+        }
         '''
 
     if live:

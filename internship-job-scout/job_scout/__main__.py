@@ -3,6 +3,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import sys
 import time
 import webbrowser
@@ -21,8 +22,8 @@ from .scheduling import latest_scan, pipeline_lock, schedule_policy, scheduled_s
 from .store import STATUSES, connect, get, list_jobs, save_board, skipped_job_keys, update_note, update_status
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / 'config'
-DATA = ROOT / 'data'
+CONFIG = Path(os.environ.get('SCOUT_CONFIG_DIR', ROOT / 'config'))
+DATA = Path(os.environ.get('SCOUT_DATA_DIR', ROOT / 'data'))
 DEFAULT_PROFILE = CONFIG / 'profile.json'
 DEFAULT_AI = CONFIG / 'ai.json'
 DEFAULT_SCHEDULE = CONFIG / 'schedule.json'
@@ -151,10 +152,11 @@ def _scan(args, progress):
                 progress['no_due'] = True
                 return 0
             print(f'Checking {len(due)} verified employer career boards...')
-            with ThreadPoolExecutor(max_workers=source_management.WORKERS) as pool:
+            workers = min(source_management.WORKERS, max(1, int(os.getenv('SCOUT_SCAN_WORKERS', source_management.WORKERS))))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
                 tasks = {pool.submit(source_management.probe, s, lambda job: eligible(job, profile),
                                      health.get(source_management.source_id(s)), fetch_board): s for s in due}
-                batches = ((tasks[future], future.result()) for future in as_completed(tasks))
+                batches = ((tasks.pop(future), future.result()) for future in as_completed(tasks))
                 save_and_notify(args, db, profile, batches, progress)
             if not progress.get("completed_boards", 0) and not progress.get("added", 0):
                 print('No complete snapshots. Existing tracked jobs are preserved.')
@@ -363,9 +365,9 @@ def digest_for_time(args, db, clock, zone, preview=False):
         return {}
     settings = read_json(args.notifications)
     profile = load_profile(args)
-    rows = list_jobs(db, limit=100000)
-    assessments = dashboard_analysis(db, rows, profile, ai_settings(args), zone)
-    result = daily_digest(db, settings, ROOT, now, due, target_term(profile), assessments, preview=preview)
+    ai = ai_settings(args)
+    result = daily_digest(db, settings, ROOT, now, due, target_term(profile), preview=preview,
+                          assess_rows=lambda rows: dashboard_analysis(db, rows, profile, ai, zone))
     if result or preview:
         print(('Daily digest preview: ' if preview else 'Daily digest: ') + json.dumps(result))
     return result
@@ -390,14 +392,15 @@ def do_tick(args, interval_override=None):
         if ran_scan:
             result = scan_with_history(argparse.Namespace(**{**vars(options), "report": False}))
         with closing(database(args)) as db:
-            next_due = max(scheduled_scan_at(db, interval) or utc_now(),
-                           source_management.next_source_scan(configured, source_management.health_by_source(db), utc_now()))
+            now = utc_now()
+            next_due = max(scheduled_scan_at(db, interval) or now,
+                           source_management.next_source_scan(configured, source_management.health_by_source(db), now))
             with db:
                 db.execute("""INSERT INTO schedule_state(id,ticked_at,next_scan_at) VALUES (1,?,?)
-                    ON CONFLICT(id) DO UPDATE SET ticked_at=excluded.ticked_at,next_scan_at=excluded.next_scan_at""",
-                    (utc_now().isoformat(), next_due.isoformat()))
+                    ON CONFLICT(id) DO UPDATE SET ticked_at=excluded.ticked_at,next_scan_at=excluded.next_scan_at
+                    WHERE schedule_state.next_scan_at<>excluded.next_scan_at""", (now.isoformat(), next_due.isoformat()))
             deliveries = digest_for_time(args, db, clock, zone)
-        if deliveries or ran_scan:
+        if (deliveries or ran_scan) and not getattr(args, 'no_report', False):
             write_scan_report(options)
         return result
 
@@ -517,6 +520,7 @@ def main(argv=None):
     p.set_defaults(fn=do_watch)
 
     p = sub.add_parser('tick', help='Run the due scan and daily digest once')
+    p.add_argument('--no-report', action='store_true', help='Skip the offline HTML snapshot for a live server')
     p.set_defaults(fn=do_tick)
     p = sub.add_parser('digest', help='Send the due daily digest or preview candidates')
     p.add_argument('--preview', action='store_true')

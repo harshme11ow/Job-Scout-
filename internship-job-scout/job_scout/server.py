@@ -51,7 +51,8 @@ def _uuid(text):
         raise ValueError('Use a canonical UUID.')
 
 
-def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll_ms=10000):
+def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll_ms=10000,
+               managed_schedule=False):
     loopback_host = f'127.0.0.1:{port}'
     public = urlsplit(public_origin or f'http://{loopback_host}')
     if (public_origin and (public.scheme != 'https' or not public.hostname or public.username
@@ -164,7 +165,8 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
             conn.execute('BEGIN')
             rows = list_jobs(conn, limit=100000)
             page = dashboard_html(rows, scan_revision=app.state.scanner.status()['revision'], saved_page=saved,
-                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn))
+                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn),
+                                  managed_schedule=managed_schedule)
             return shared_page(conn, page)
 
     @app.get('/applications')
@@ -231,7 +233,7 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
         scanner = app.state.scanner
         if action == 'now':
             scanner.request_scan()
-        elif action in ('auto/on','auto/off'):
+        elif not managed_schedule and action in ('auto/on','auto/off'):
             scanner.set_auto(action.endswith('/on'))
         else:
             raise HTTPException(404, 'Unknown scan action.')
@@ -257,7 +259,9 @@ def main():
         parser.error('Port must be between 1 and 65535.')
     options = {key:value for key,value in vars(args).items() if key not in ('db','port','public_origin','require_private') and value}
     app = create_app(default_options(args.db, **options), port=args.port,
-                     public_origin=args.public_origin, allowed_users=users)
+                     public_origin=args.public_origin, allowed_users=users,
+                     poll_ms=30000 if args.require_private else 10000,
+                     managed_schedule=os.getenv('SCOUT_MANAGED_SCHEDULE') == '1')
     backup = sync.prepare_database(args.db)
     if backup:
         print(f'Verified pre-migration backup created at {backup}', flush=True)

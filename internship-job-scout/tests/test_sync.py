@@ -133,3 +133,13 @@ class SyncTests(unittest.TestCase):
             url = '/api/jobs/'+quote(self.one.key,safe='')+'/state'
             self.assertEqual(proxy.patch(url,json=self.body({'notes':'test'}),headers=headers).status_code,403)
             self.assertEqual(proxy.get('/api/health',headers=headers | {'Host':'bad.example.test'}).status_code,403)
+
+    def test_systemd_schedule_keeps_manual_scan_and_disables_dashboard_autoscan(self):
+        app = create_app(default_options(self.db_path), managed_schedule=True)
+        with TestClient(app, base_url=self.origin) as client:
+            self.assertNotIn('id="auto-scan"', client.get('/').text)
+            headers = {'Origin': self.origin}
+            self.assertEqual(client.post('/scan/auto/on', headers=headers).status_code, 404)
+            with patch.object(app.state.scanner, 'request_scan') as request_scan:
+                self.assertEqual(client.post('/scan/now', headers=headers).status_code, 200)
+                request_scan.assert_called_once_with()

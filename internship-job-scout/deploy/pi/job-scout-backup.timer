@@ -2,7 +2,7 @@
 Description=Create a verified Job Scout backup every day
 
 [Timer]
-OnCalendar=*-*-* 03:30:00 UTC
+OnCalendar=*-*-* 03:30:00 America/New_York
 Persistent=true
 
 [Install]
