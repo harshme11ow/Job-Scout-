@@ -62,7 +62,8 @@ class SyncTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 header, body = response.text.split('</header>', 1)
                 self.assertIn(f'href="{route}" aria-current="page"', header)
-                self.assertIn('<a href="https://harshypi.taildac125.ts.net:8443/">Home Lab</a>', header)
+                self.assertIn('<nav class="page-nav" aria-label="Job Scout pages">'
+                              '<a href="https://harshypi.taildac125.ts.net:8443/">Home Lab</a>', header)
                 self.assertIn('id="scout-sync-status" role="status"', header)
                 self.assertIn('id="scout-sync-conflicts"', header)
                 if route == '/':

@@ -13,7 +13,9 @@
         recess: material('#274e64', ' .::'),
         grip: material('#5e8ba2', 'I|:|'),
         glass: material('#376a82', ' ..: '),
-        ring: material('#75a7ba', '.:--'),
+        ring: material('#96c5d5', ':--='),
+        axis: material('#84b4c6', ':-='),
+        grid: material('#6b9eb2', '.::'),
         scale: material('#8ab9cc', ':+'),
         trail: material('#649eaf', '.:'),
         sweep: material('#b4dce9', '+:#'),
@@ -107,13 +109,16 @@
                 if (radius > screen.radius) continue;
 
                 const angle = (Math.atan2(x, z) + turn) % turn;
-                const ring = Math.abs(radius / .63 - Math.round(radius / .63)) < .072;
+                const ring = radius > .3 && Math.abs(radius / .63 - Math.round(radius / .63)) < .092;
                 const axis = row === 0 || column === 0;
-                const spoke = Math.abs(Math.sin(angle * 6)) < .045 && (column + row) % 3 === 0;
+                const spoke = Math.abs(Math.sin(angle * 6)) < .06 && (column + row) % 3 !== 0;
                 const scale = radius > 2.54 && Math.abs(Math.sin(angle * 18)) < .22;
-                const point = dot(x, screen.depth, z, scale ? ink.scale : (ring || axis || spoke ? ink.ring : ink.glass));
+                const engraving = scale || ring || axis || spoke;
+                const style = scale ? ink.scale : ring ? ink.ring : axis ? ink.axis : spoke ? ink.grid : ink.glass;
+                // Preserve thin engraved lines when the projection samples several points into one glyph.
+                const point = dot(x, screen.depth, z, style, ring ? .042 : engraving ? .02 : 0);
                 const distance = Math.min(...targets.map(([tx, tz]) => Math.hypot(x - tx, (z - tz) * 1.35)));
-                point.scope = {angle, contact: distance < .11 || (distance < .22 && point.seed % 3 === 0)};
+                point.scope = {angle, engraving, contact: distance < .11 || (distance < .22 && point.seed % 3 === 0)};
             }
         }
         for (let i = 0; i < 32; i++) {
@@ -194,7 +199,7 @@
         if (age < .095 || age > turn - .045) {
             return {color: ink.sweep.color, glyph: point.seed % 3 ? '+' : '#'};
         }
-        if (age < .91 && (point.seed % 11) / 11 < (1 - age / .91) * .78) {
+        if (!point.scope.engraving && age < .91 && (point.seed % 11) / 11 < (1 - age / .91) * .78) {
             return {color: ink.trail.color, glyph: age < .32 ? ':' : '.'};
         }
         return point;
