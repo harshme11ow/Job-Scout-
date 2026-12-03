@@ -23,6 +23,47 @@ def until(action, seconds=16):
 
 @unittest.skipUnless(os.getenv('SCOUT_TEST_CHROME'),'Set SCOUT_TEST_CHROME to run two-device browser verification')
 class BrowserSyncTests(unittest.TestCase):
+    def test_ascii_radar_sweeps_and_respects_pause_and_reduced_motion(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        from job_scout.report import dashboard_html
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ['SCOUT_TEST_CHROME'])
+            try:
+                page = browser.new_page(viewport={'width': 320, 'height': 800})
+                page.set_content(dashboard_html([]))
+                frame = page.locator('[data-scout-radar]')
+                toggle = page.get_by_role('button', name='Pause radar animation')
+                expect(toggle).to_be_visible()
+                expect(frame).to_be_visible()
+                expect(page.locator('.radar-frame')).to_be_hidden()
+                initial = frame.evaluate('(canvas) => canvas.toDataURL()')
+                until(lambda: frame.evaluate('(canvas) => canvas.toDataURL()') != initial, seconds=3)
+                self.assertTrue(page.locator('.hero-radar').evaluate('(art) => art.scrollWidth <= art.clientWidth'))
+
+                toggle.focus()
+                page.keyboard.press('Space')
+                expect(toggle).to_have_attribute('aria-pressed', 'true')
+                paused = frame.evaluate('(canvas) => canvas.toDataURL()')
+                page.wait_for_timeout(275)
+                self.assertEqual(frame.evaluate('(canvas) => canvas.toDataURL()'), paused)
+                toggle.click()
+                until(lambda: frame.evaluate('(canvas) => canvas.toDataURL()') != paused, seconds=3)
+
+                page.emulate_media(reduced_motion='reduce')
+                expect(toggle).to_be_hidden()
+                still = frame.evaluate('(canvas) => canvas.toDataURL()')
+                page.wait_for_timeout(275)
+                self.assertEqual(frame.evaluate('(canvas) => canvas.toDataURL()'), still)
+
+                fallback = browser.new_page(java_script_enabled=False)
+                fallback.set_content(dashboard_html([]))
+                expect(fallback.locator('.radar-frame')).to_be_visible()
+                expect(fallback.locator('[data-scout-radar]')).to_be_hidden()
+            finally:
+                browser.close()
+
     def test_two_devices_autosave_reconnect_and_conflict(self):
         import uvicorn
         from playwright.sync_api import expect, sync_playwright

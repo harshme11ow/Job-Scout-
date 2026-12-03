@@ -47,6 +47,8 @@ py -3 -m job_scout scan --notify --report --alert-on-first-scan
 
 For shared tracking on HarshyPi, open the [private Tailscale dashboard](https://harshypi.taildac125.ts.net/) from either computer. The Pi runs the scanner, hosts the authoritative SQLite database, and keeps the schedule when Windows is off. See the [Pi deployment and recovery guide](deploy/pi/README.md) for redeployment, data migration, service management, and backups.
 
+Use **Home Lab** in the Job Scout navigation to return to the [Home Lab dashboard](https://harshypi.taildac125.ts.net:8443/).
+
 ### Develop on Windows
 
 Create a private copy before testing against existing records. Use a fresh filename each time.
@@ -184,7 +186,7 @@ Results are ordered by relevance score, highest first. Equal scores are sorted b
 
 ## Configure your employer watchlist
 
-Search the **Employer coverage and source health** section on the dashboard. It reports discoveries and each feed’s latest result, elapsed time, prior success, and next eligible scan. The official links let you visit manual and restricted employers directly.
+On the dashboard, open **Scan history and source health**, then expand **Employer coverage and source health** to search the employer directory. It reports discoveries and each feed’s latest result, elapsed time, prior success, and next eligible scan. The official links let you visit manual and restricted employers directly.
 
 ```powershell
 .\.venv\Scripts\python.exe -m job_scout sources list

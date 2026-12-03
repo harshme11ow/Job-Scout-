@@ -17,12 +17,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from . import __main__ as cli
 from . import sync_store as sync
 from .dashboard_server import ScanController, _optional_date
-from .report import (application_activity_html, applications_html, apply_next_html,
+from .report import (SYNC_SLOT, application_activity_html, applications_html, apply_next_html,
                      dashboard_html, queue_results_html)
 from .store import (add_manual_job, application_activity, apply_next_jobs, list_applications,
                     list_jobs, list_skipped_jobs, skipped_job_keys)
 
-CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
        "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 MAX_BODY = 256 * 1024
 
@@ -148,10 +148,10 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
         return await run_in_threadpool(write)
 
     def shared_page(conn, page):
-        marker = (f'<div id="scout-sync" class="scan-controls" data-cursor="{sync.cursor(conn)}" '
+        marker = (f'<div id="scout-sync" data-cursor="{sync.cursor(conn)}" '
                   f'data-poll="{poll_ms}"><span id="scout-sync-status" role="status">Connecting…</span>'
                   '<div id="scout-sync-conflicts"></div></div><script src="/sync.js"></script>')
-        return HTMLResponse(page.replace('<main class="wrap">', '<main class="wrap">' + marker, 1))
+        return HTMLResponse(page.replace(SYNC_SLOT, marker, 1))
 
     @app.get('/sync.js')
     def script():

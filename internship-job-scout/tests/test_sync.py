@@ -55,6 +55,22 @@ class SyncTests(unittest.TestCase):
     def state(self, device, job):
         return next(row for row in device.get('/api/bootstrap').json()['jobs'] if row['key'] == job.key)
 
+    def test_each_page_has_ascii_art_and_a_sync_status_in_the_navigation_header(self):
+        for route in ('/', '/saved', '/apply-next', '/applications', '/activity'):
+            with self.subTest(route=route):
+                response = self.pc.get(route)
+                self.assertEqual(response.status_code, 200)
+                header, body = response.text.split('</header>', 1)
+                self.assertIn(f'href="{route}" aria-current="page"', header)
+                self.assertIn('<a href="https://harshypi.taildac125.ts.net:8443/">Home Lab</a>', header)
+                self.assertIn('id="scout-sync-status" role="status"', header)
+                self.assertIn('id="scout-sync-conflicts"', header)
+                if route == '/':
+                    self.assertIn('<canvas class="radar-model" data-scout-radar aria-hidden="true" hidden>', body)
+                else:
+                    self.assertIn('<div class="hero-art" aria-hidden="true"><pre>', body)
+                    self.assertNotIn('data-scout-radar', body)
+
     def test_status_cursor_reload_and_idempotent_retry(self):
         payload = self.body({'status':'applied'})
         self.assertTrue(self.pc.get('/api/health').json()['ok'])

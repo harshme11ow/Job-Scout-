@@ -50,6 +50,7 @@
         else if (!ready) status.textContent = 'Connecting…';
         else if (saving || pending.length) status.textContent = 'Saving';
         else status.textContent = 'Synced';
+        panel.dataset.state = status.textContent === 'Synced' ? 'synced' : 'pending';
         if (volatile.size) status.textContent += ' · Keep this tab open to protect unsaved edits';
         conflicts.replaceChildren();
         try {

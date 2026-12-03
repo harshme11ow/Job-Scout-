@@ -30,7 +30,7 @@ $remoteStage = $null
 Push-Location -LiteralPath $project
 try {
     $package = Get-ChildItem -LiteralPath 'job_scout' -File |
-        Where-Object { $_.Extension -eq '.py' -or $_.Name -eq 'sync.js' } |
+        Where-Object { $_.Extension -eq '.py' -or $_.Name -in @('sync.js', 'radar.js', 'report.css') } |
         ForEach-Object { "job_scout/$($_.Name)" }
     $files = @(
         'requirements.txt', 'requirements-server.txt', 'requirements-ai.txt',
