@@ -73,6 +73,15 @@ class SyncTests(unittest.TestCase):
                     self.assertIn('<div class="hero-art" aria-hidden="true"><pre>', body)
                     self.assertNotIn('data-scout-radar', body)
 
+    @patch('job_scout.server.events_snapshot', return_value=([], "Calendar checked."))
+    def test_career_events_route(self, snapshot):
+        response = self.pc.get('/events')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Atlanta career events', response.text)
+        self.assertIn('href="/events" aria-current="page"', response.text)
+        self.assertIn('Calendar checked.', response.text)
+        snapshot.assert_called_once_with()
+
     def test_saved_route_renders_only_shortlisted_cards(self):
         response = self.write(self.pc, self.one, self.body({'saved': True}))
         self.assertEqual(response.status_code, 200)

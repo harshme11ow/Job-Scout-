@@ -73,6 +73,12 @@ $env:SCOUT_TEST_CHROME = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe
 
 The same-origin API exposes `GET /api/health`, `GET /api/bootstrap`, `GET /api/changes?since=...`, and `PATCH /api/jobs/{encoded_job_key}/state`. A PATCH includes the database UUID, a client operation UUID, the base revision of each relevant field group, and changed fields only. A 409 preserves the draft for review. Retried operation UUIDs are idempotent. Bootstrap and changes responses use a database identity and a monotonically increasing SQLite cursor. The shared service listens on loopback and, in Pi mode, requires an authorized Tailscale Serve identity.
 
+## Career events
+
+Open **Career events** in the live dashboard for upcoming Atlanta-area networking, engineering conferences, career fairs, and technical talks. Search the listings by keyword or filter by event type. Dates are shown in Eastern time.
+
+The page checks the public Georgia Tech Connect and PursueATL calendars on visits, at most once every 30 minutes after a successful refresh. It also includes selected organizer listings and links to additional Atlanta calendars. If a feed is unavailable, the page retains any previously fetched upcoming events and still shows the organizer listings. Follow organizer links to confirm registration, cost, and eligibility. The static HTML report does not run a calendar server.
+
 ## Notifications
 
 Configured in `config/notifications.json`:

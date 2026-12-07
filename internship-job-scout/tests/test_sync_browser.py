@@ -24,6 +24,31 @@ def until(action, seconds=16):
 
 @unittest.skipUnless(os.getenv('SCOUT_TEST_CHROME'),'Set SCOUT_TEST_CHROME to run two-device browser verification')
 class BrowserSyncTests(unittest.TestCase):
+    def test_career_event_filters(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        from job_scout.events import FEATURED
+        from job_scout.report import career_events_html
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ['SCOUT_TEST_CHROME'], headless=True)
+            try:
+                page = browser.new_page(viewport={'width': 390, 'height': 800})
+                page.set_content(career_events_html(FEATURED, 'Calendar checked.'))
+                cards = page.locator('[data-event-kind]:visible')
+                expect(cards).to_have_count(4)
+                page.get_by_label('Event type').select_option('Networking')
+                expect(cards).to_have_count(1)
+                expect(cards.first).to_contain_text('IEEE Atlanta Jingle & Mingle')
+                page.get_by_label('Search events').fill('radiation')
+                expect(cards).to_have_count(0)
+                expect(page.get_by_text('No upcoming events match.')).to_be_visible()
+                page.get_by_label('Event type').select_option('Conference')
+                expect(cards).to_have_count(1)
+                expect(cards.first).to_contain_text('Space Radiation')
+            finally:
+                browser.close()
+
     def test_location_filter_and_sort_in_saved_report(self):
         from playwright.sync_api import expect, sync_playwright
 

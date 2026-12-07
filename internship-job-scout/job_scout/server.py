@@ -18,8 +18,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from . import __main__ as cli
 from . import sync_store as sync
 from .dashboard_server import ScanController, _optional_date
+from .events import events_snapshot
 from .report import (SYNC_SLOT, application_activity_html, applications_html, apply_next_html,
-                     dashboard_html, queue_results_html)
+                     career_events_html, dashboard_html, queue_results_html)
 from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, excluded_software_job_keys,
                     list_applications, list_jobs, list_skipped_jobs, skipped_job_keys, unavailable_job_keys)
 
@@ -159,6 +160,10 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
     @app.get('/sync.js')
     def script():
         return Response(Path(__file__).with_name('sync.js').read_text(encoding='utf-8'), media_type='text/javascript')
+
+    @app.get('/events')
+    def career_events():
+        return HTMLResponse(career_events_html(*events_snapshot()))
 
     @app.get('/')
     @app.get('/saved')

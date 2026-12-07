@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Condition, Thread
 from urllib.parse import parse_qs, quote, unquote
 
-from .report import application_activity_html, applications_html, apply_next_html, queue_results_html
+from .events import events_snapshot
+from .report import application_activity_html, applications_html, apply_next_html, career_events_html, queue_results_html
 from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, connect, list_applications,
                     list_skipped_jobs, now_utc, remove_from_queue, restore_job, set_application_date,
                     set_application_details, set_application_outcome, set_applied, set_job_deadline, skip_job)
@@ -354,6 +355,8 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
             elif self.path in ("/", "/saved"):
                 self._send(render_page(controller.status()["revision"], saved_page=self.path == "/saved"),
                            "text/html")
+            elif self.path == "/events":
+                self._send(career_events_html(*events_snapshot()), "text/html")
             elif self.path == "/scan/status":
                 self._status()
             elif (self.path in ("/applications", "/applications?updated", "/applications?date-updated")

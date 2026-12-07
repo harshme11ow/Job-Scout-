@@ -317,10 +317,70 @@ def _navigation(current):
     for path, label in (('https://harshypi.taildac125.ts.net:8443/', 'Home Lab'),
                         ('/', 'Internship matches'), ('/saved', 'Saved jobs'),
                         ('/apply-next', 'Apply Next'), ('/applications', 'Applications'),
-                        ('/activity', 'Application activity')):
+                        ('/activity', 'Application activity'), ('/events', 'Career events')):
         active = ' aria-current="page"' if path == current else ''
         links.append(f'<a href="{path}"{active}>{label}</a>')
     return f'<nav class="page-nav" aria-label="Job Scout pages">{"".join(links)}</nav>'
+
+
+def career_events_html(events, status):
+    from .events import EASTERN, KINDS, SOURCES
+
+    def event_date(event):
+        start = event.start.astimezone(EASTERN)
+        end = event.end.astimezone(EASTERN)
+        last_day = (end - timedelta(days=1)).date() if event.all_day else end.date()
+        label = start.strftime("%a, %b %d, %Y")
+        if last_day != start.date():
+            label += " to " + last_day.strftime("%a, %b %d, %Y")
+        if not event.all_day:
+            label += " · " + start.strftime("%I:%M %p").lstrip("0") + " ET"
+        return label
+
+    cards = ''.join(
+        f'<article class="job" data-event-kind="{h(event.kind)}">'
+        f'<h2><a href="{h(event.url)}" target="_blank" rel="noopener noreferrer">{h(event.title)}</a></h2>'
+        f'<p>{h(event_date(event))} · {h(event.location)}</p><p>{h(event.kind)} · {h(event.source)}</p></article>'
+        for event in events
+    )
+    links = ''.join(f'<li><a href="{h(url)}" target="_blank" rel="noopener noreferrer">{h(label)}</a></li>'
+                    for label, url in SOURCES)
+    options = ''.join(f'<option>{h(kind)}</option>' for kind in KINDS)
+    content = f'''<section class="hero">
+    <h1>Atlanta career events</h1>
+    <p>Find engineering conferences, networking events, career fairs, and technical talks around Atlanta.</p>
+    <p>{h(status)} Confirm registration, cost, and any campus or membership restrictions with the organizer.</p>
+    </section>
+    <div class="bar">
+    <label for="event-kind">Event type</label>
+    <select id="event-kind"><option value="">All types</option>{options}</select>
+    <label for="event-search">Search events</label>
+    <input type="search" id="event-search" placeholder="Try aerospace or networking">
+    </div>
+    <p id="event-count" role="status">{len(events)} upcoming</p>
+    <p id="event-empty" {'hidden' if events else ''}>No upcoming events match.</p>
+    <section class="jobs" aria-label="Upcoming career events">{cards}</section>
+    <h2 class="result-heading">Organizer calendars</h2><ul>{links}</ul>'''
+    script = '''
+    const eventKind = document.getElementById('event-kind');
+    const eventSearch = document.getElementById('event-search');
+    const eventCards = document.querySelectorAll('[data-event-kind]');
+    function filterCareerEvents() {
+        const query = eventSearch.value.trim().toLowerCase();
+        let visible = 0;
+        for (const card of eventCards) {
+            const matches = (!eventKind.value || card.dataset.eventKind === eventKind.value)
+                && card.textContent.toLowerCase().includes(query);
+            card.hidden = !matches;
+            if (matches) visible++;
+        }
+        document.getElementById('event-count').textContent = visible + ' upcoming';
+        document.getElementById('event-empty').hidden = visible !== 0;
+    }
+    eventSearch.addEventListener('input', filterCareerEvents);
+    eventKind.addEventListener('change', filterCareerEvents);
+    '''
+    return _report_page('Career events', content, script, current='/events')
 
 
 SAVED_STORAGE_SCRIPT = '''

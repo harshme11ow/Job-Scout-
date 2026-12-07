@@ -57,6 +57,10 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 
 Provider support and access conditions are documented in `PROVIDERS.md`. Only enable verified public or explicitly authorized sources. Retain unsupported employers as manual entries, and document verification and coverage in `SOURCE_COVERAGE_REPORT.md`.
 
+## Career events
+
+Career event discovery belongs in the read-only dashboard. Use public organizer calendars, keep calendar requests separate from internship scanning, and show organizer links for registration and eligibility.
+
 ## 4. Development and testing commands
 
 From PowerShell in the repository root:
