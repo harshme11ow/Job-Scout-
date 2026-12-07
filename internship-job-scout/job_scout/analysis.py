@@ -138,46 +138,70 @@ class AssessmentProvider(Protocol):
     def assess(self, model: str, payload: dict, maximum_output_tokens: int) -> ProviderResponse: ...
 
 
-class OpenAIProvider:
+class GeminiProvider:
     def __init__(self, timeout):
-        key = os.environ.get("OPENAI_API_KEY", "").strip()
+        key = os.environ.get("GEMINI_API_KEY", "").strip()
         if not key:
             raise ProviderFailure("missing_credentials", billable=False)
         try:
-            import openai
+            import httpx2
+            from google import genai
+            from google.genai import types
+            # The Interactions client has its own error hierarchy in the 3.x SDK.
+            from google.genai import _interactions_errors as errors
         except ImportError:
             raise ProviderFailure("sdk_unavailable", billable=False) from None
-        logging.getLogger("openai").setLevel(logging.CRITICAL)
-        self.sdk = openai
-        self.client = openai.OpenAI(api_key=key, base_url="https://api.openai.com/v1",
-                                    timeout=timeout, max_retries=0)
+        logging.getLogger("google.genai").setLevel(logging.CRITICAL)
+        self.errors = errors
+        self.http = httpx2
+        self.client = genai.Client(
+            api_key=key, vertexai=False,
+            http_options=types.HttpOptions(
+                base_url="https://generativelanguage.googleapis.com", api_version="v1beta",
+                timeout=timeout * 1000, retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
 
     def assess(self, model, payload, maximum_output_tokens):
         try:
-            response = self.client.responses.create(
-                model=model, input=_json(payload), instructions=INSTRUCTIONS, store=False,
-                tools=[], tool_choice="none", max_output_tokens=maximum_output_tokens,
-                text={"format": {"type": "json_schema", "name": "internship_assessment",
-                                 "schema": SCHEMA, "strict": True}},
+            response = self.client.interactions.create(
+                model=model, input=_json(payload), system_instruction=INSTRUCTIONS, store=False,
+                tools=[], automatic_continuation=False,
+                generation_config={
+                    "max_output_tokens": maximum_output_tokens,
+                    "thinking_level": "minimal" if model.startswith("gemini-3.5-flash-lite") else "low",
+                },
+                response_format={"type": "text", "mime_type": "application/json", "schema": SCHEMA},
             )
-        except self.sdk.APIStatusError as error:
+        except self.errors.APIStatusError as error:
             code = error.status_code
+            body = error.body if isinstance(error.body, dict) else {}
+            body = body.get("error", body)
+            details = (body.get("details") or []) if isinstance(body, dict) else []
+            reasons = {item.get("reason") for item in details if isinstance(item, dict) and isinstance(item.get("reason"), str)}
             if code == 429:
-                quota = getattr(error, "code", None) in ("insufficient_quota", "billing_hard_limit_reached")
+                quota = bool(reasons & {"QUOTA_EXCEEDED", "BILLING_HARD_LIMIT_REACHED"})
+                headers = getattr(error.response, "headers", {})
                 raise ProviderFailure("quota_exhausted" if quota else "rate_limited",
-                                      retry_after(error.response.headers), billable=False) from None
-            if code in (401, 403):
+                                      retry_after(headers), billable=False) from None
+            if code in (401, 403) or "API_KEY_INVALID" in reasons:
                 raise ProviderFailure("credentials_rejected", billable=False) from None
             if code in (400, 404, 422):
                 raise ProviderFailure("configuration_error", billable=False) from None
             raise ProviderFailure("provider_failure") from None
-        except self.sdk.APITimeoutError:
+        except (self.errors.APITimeoutError, self.http.TimeoutException):
             raise ProviderFailure("timeout") from None
-        except self.sdk.APIConnectionError:
+        except (self.errors.APIConnectionError, self.http.TransportError):
             raise ProviderFailure("connection_error") from None
+        except self.errors.APIResponseValidationError:
+            raise ProviderFailure("invalid_response") from None
         usage = response.usage
-        return ProviderResponse(response.output_text, getattr(usage, "input_tokens", None),
-                                getattr(usage, "output_tokens", None), response.status == "completed")
+        generated = getattr(usage, "total_output_tokens", None)
+        thinking = getattr(usage, "total_thought_tokens", None)
+        if type(thinking) is int and thinking >= 0 and type(generated) is int and generated >= 0:
+            generated += thinking
+        return ProviderResponse(response.output_text or "", getattr(usage, "total_input_tokens", None),
+                                generated, response.status == "completed")
 
 
 @contextmanager
@@ -309,7 +333,7 @@ def _validate_settings(settings):
     _micros(Decimal(str(settings["monthly_budget_usd"])) * 1_000_000)
     for name in ("primary", "advanced"):
         stage = settings[name]
-        if not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,100}", stage["model"]) or type(stage["daily_limit"]) is not int or stage["daily_limit"] < 0:
+        if not re.fullmatch(r"gemini-[a-zA-Z0-9_.-]{1,93}", stage["model"]) or type(stage["daily_limit"]) is not int or stage["daily_limit"] < 0:
             raise ValueError("Invalid AI model or daily limit")
         for field in ("input_usd_per_million", "output_usd_per_million"):
             _micros(stage[field])
@@ -320,13 +344,13 @@ def analyze(db, profile, settings, zone, backfill=0, provider=None):
         return {"status": "disabled", "successful": 0}
     try:
         _validate_settings(settings)
-        provider = provider if provider is not None else OpenAIProvider(settings["timeout_seconds"])
+        provider = provider if provider is not None else GeminiProvider(settings["timeout_seconds"])
     except ProviderFailure as error:
         return {"status": error.status, "successful": 0}
     except (KeyError, ValueError, TypeError, ArithmeticError):
         return {"status": "configuration_error", "successful": 0}
     args = (settings["minimum_score"],)
-    filters = ("j.is_demo=0 AND j.active=1 AND j.score>=? "
+    filters = ("j.is_demo=0 AND j.is_open=1 AND j.score>=? "
                "AND j.status NOT IN ('archived','rejected')")
     if backfill:
         candidates = db.execute(f"""SELECT j.* FROM matching_jobs j WHERE {filters}
@@ -363,6 +387,7 @@ def dashboard_analysis(db, rows, profile, settings, zone):
         except (KeyError, ValueError, TypeError, ArithmeticError):
             return {row["key"]: {"status": "configuration_error"} for row in rows}
     output = {}
+    uncached_status = "unavailable" if os.environ.get("GEMINI_API_KEY", "").strip() else "missing_credentials"
     for row in rows:
         if row["is_demo"] or not settings.get("enabled"):
             output[row["key"]] = {"status": "demo" if row["is_demo"] else "disabled"}
@@ -377,9 +402,14 @@ def dashboard_analysis(db, rows, profile, settings, zone):
                 output[row["key"]] = {"status": "available", "assessment": legacy, "model": cfg["model"]}
                 break
         else:
+            advanced = settings["advanced"]
             latest = db.execute("""SELECT status FROM ai_attempts
-                WHERE job_key=? AND signature=? ORDER BY id DESC LIMIT 1""", (row["key"], signature)).fetchone()
-            output[row["key"]] = {"status": latest["status"] if latest else "unavailable"}
+                WHERE job_key=? AND signature=? AND (model,stage) IN ((?,'primary'),(?,'advanced'))
+                ORDER BY id DESC LIMIT 1""", (
+                    row["key"], signature, settings["primary"]["model"],
+                    advanced["model"] if advanced.get("enabled") else None,
+                )).fetchone()
+            output[row["key"]] = {"status": latest["status"] if latest else uncached_status}
     return output
 
 

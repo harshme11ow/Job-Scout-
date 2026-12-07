@@ -11,7 +11,7 @@ from threading import Condition, Thread
 from urllib.parse import parse_qs, quote, unquote
 
 from .report import application_activity_html, applications_html, apply_next_html, queue_results_html
-from .store import (add_manual_job, application_activity, apply_next_jobs, connect, list_applications,
+from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, connect, list_applications,
                     list_skipped_jobs, now_utc, remove_from_queue, restore_job, set_application_date,
                     set_application_details, set_application_outcome, set_applied, set_job_deadline, skip_job)
 
@@ -117,7 +117,9 @@ def _optional_date(value):
     raise ValueError("Enter a valid date.") from None
 
 
-def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.utc):
+def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.utc, *, open_database=None):
+    if open_database is None:
+        open_database = lambda: connect(db_path, zone=activity_zone)
     class DashboardHandler(BaseHTTPRequestHandler):
         timeout = 10
 
@@ -155,7 +157,7 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
         def _applications(self):
             try:
                 detail_key = unquote(self.path.partition("=")[2])
-                with closing(connect(db_path)) as db:
+                with closing(connect(db_path, zone=activity_zone)) as db:
                     page = applications_html(list_applications(db), updated=self.path.endswith("?updated"),
                                              today=self._today(), date_updated=self.path.endswith("?date-updated"),
                                              details_updated=detail_key)
@@ -208,7 +210,7 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                         not isinstance(key, str) or not 0 < len(key) <= 512 for key in keys):
                     raise ValueError
                 today = self._today()
-                with closing(connect(db_path)) as db:
+                with closing(open_database()) as db:
                     rows = apply_next_jobs(db, keys)
                     skipped = list_skipped_jobs(db)
                     count = len(application_activity(db, today, today))
@@ -325,6 +327,8 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                         if value not in ("yes", "no") or (self.path == "/applications/undo" and value != "no"):
                             raise ValueError("Invalid applied state")
                         status = set_applied(db, job, value == "yes", applied_on=self._today())
+                        if self.path == "/applications/mark":
+                            applied_keys = sorted(applied_job_keys(db))
             except ValueError:
                 message = ("Choose a valid application date up to today" if self.path == "/applications/date"
                            else "Invalid application status")
@@ -338,7 +342,7 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
                 return
 
             if self.path == "/applications/mark":
-                self._send(json.dumps({"status": status}), "application/json")
+                self._send(json.dumps({"status": status, "applied_keys": applied_keys}), "application/json")
             else:
                 location = {"/applications/outcome": "/applications?updated",
                             "/applications/date": "/applications?date-updated"}.get(self.path, "/applications")
@@ -401,9 +405,9 @@ def dashboard_handler(controller, render_page, db_path, activity_zone=timezone.u
 
 
 def serve_dashboard(render_page, run_scan, last_refresh, port, every_minutes, open_browser, db_path,
-                    activity_zone=timezone.utc):
+                    activity_zone=timezone.utc, *, open_database=None):
     controller = ScanController(run_scan, last_refresh, every_minutes * 60)
-    handler = dashboard_handler(controller, render_page, db_path, activity_zone)
+    handler = dashboard_handler(controller, render_page, db_path, activity_zone, open_database=open_database)
     with ThreadingHTTPServer(("127.0.0.1", port), handler) as server, controller:
         url = f"http://127.0.0.1:{server.server_port}"
         print(f"Live dashboard: {url} (Ctrl+C to stop)", flush=True)

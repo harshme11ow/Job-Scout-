@@ -19,8 +19,8 @@ from . import sync_store as sync
 from .dashboard_server import ScanController, _optional_date
 from .report import (application_activity_html, applications_html, apply_next_html,
                      dashboard_html, queue_results_html)
-from .store import (add_manual_job, application_activity, apply_next_jobs, list_applications,
-                    list_jobs, list_skipped_jobs, skipped_job_keys)
+from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, excluded_software_job_keys,
+                    list_applications, list_jobs, list_skipped_jobs, skipped_job_keys, unavailable_job_keys)
 
 CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
        "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -164,7 +164,10 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
             conn.execute('BEGIN')
             rows = list_jobs(conn, limit=100000)
             page = dashboard_html(rows, scan_revision=app.state.scanner.status()['revision'], saved_page=saved,
-                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn))
+                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn),
+                                  applied_keys=() if saved else applied_job_keys(conn),
+                                  unavailable_keys=unavailable_job_keys(conn),
+                                  excluded_software_keys=excluded_software_job_keys(conn))
             return shared_page(conn, page)
 
     @app.get('/applications')

@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
+from .deadlines import application_deadline
 from .identity import canonical, existing_key, record_origin, seed_origins, update_presence
 from .models import valid_posting_url
 from .scoring import is_general_software_role
@@ -19,7 +20,7 @@ def now_utc():
     return datetime.now(timezone.utc).isoformat()
 
 
-def connect(path, *, exclude_general_software=False):
+def connect(path, *, exclude_general_software=False, zone=timezone.utc):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(path))
     db.row_factory = sqlite3.Row
@@ -63,19 +64,54 @@ def connect(path, *, exclude_general_software=False):
                 db.execute("UPDATE jobs SET published='' WHERE provider='greenhouse'")
                 db.execute('PRAGMA user_version = 1')
     db.executescript(SCHEMA)
-    if db.execute('PRAGMA user_version').fetchone()[0] < 2:
-        with db:
-            db.execute('BEGIN IMMEDIATE')
-            if db.execute('PRAGMA user_version').fetchone()[0] < 2:
-                seed_origins(db)
-                db.execute('PRAGMA user_version = 2')
-    # The filter also applies to matches saved before this profile was enabled.
-    role_filter = ""
+    _migrate_deadlines(db)
+    db.create_function("listing_day", 0, lambda: datetime.fromisoformat(now_utc()).astimezone(zone).date().isoformat(),
+                       deterministic=True)
+    software_role = "0"
     if exclude_general_software:
         db.create_function("is_general_software_role", 2, is_general_software_role, deterministic=True)
-        role_filter = " AND NOT is_general_software_role(title, description)"
-    db.execute("CREATE TEMP VIEW matching_jobs AS SELECT * FROM jobs WHERE matches_profile=1" + role_filter)
+        # A newly rejected repost can have fresher title evidence in its origin than in the tracked job.
+        software_role = """is_general_software_role(j.title, j.description) OR (
+            j.matches_profile=0 AND EXISTS (
+                SELECT 1 FROM job_origins o WHERE o.external_key=j.key AND o.active=1
+                    AND is_general_software_role(o.title_key, '')
+            )
+        )"""
+    db.execute(f"""CREATE TEMP VIEW listing_jobs AS
+        SELECT j.*, active=1 AND COALESCE(application_deadline>=listing_day(),1) AS is_open,
+            {software_role} AS software_role_excluded
+        FROM (
+            SELECT jobs.*, q.deadline AS saved_deadline,
+                COALESCE(q.deadline, (SELECT CASE WHEN COUNT(*)=COUNT(o.closing_date)
+                    THEN MAX(o.closing_date) END
+                    FROM job_origins o WHERE o.job_key=jobs.key AND o.active=1)) AS application_deadline
+            FROM jobs LEFT JOIN job_queue_details q ON q.job_key=jobs.key
+        ) j""")
+    db.execute("""CREATE TEMP VIEW matching_jobs AS
+        SELECT * FROM listing_jobs WHERE matches_profile=1 AND software_role_excluded=0""")
     return db
+
+
+def _migrate_deadlines(db):
+    if db.execute('PRAGMA user_version').fetchone()[0] >= 3:
+        return
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        if version >= 3:
+            return
+        if not any(column['name'] == 'closing_date' for column in db.execute('PRAGMA table_info(job_origins)')):
+            db.execute('ALTER TABLE job_origins ADD COLUMN closing_date TEXT')
+        if version < 2:
+            seed_origins(db)
+        else:
+            # Only the canonical origin's original description survives in older databases.
+            for job in db.execute('''SELECT j.key,j.description,j.published FROM jobs j
+                JOIN job_origins o ON o.external_key=j.key WHERE o.closing_date IS NULL'''):
+                deadline = application_deadline(job['description'], job['published'])
+                if deadline:
+                    db.execute('UPDATE job_origins SET closing_date=? WHERE external_key=?', (deadline, job['key']))
+        db.execute('PRAGMA user_version = 3')
 
 
 def _has_match_column(db):
@@ -167,14 +203,14 @@ def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, inclu
     if not include_demo:
         where.append('is_demo=0')
     if not include_inactive:
-        where.append('active=1')
+        where.append('is_open=1')
     params.append(max(0, limit))
     return db.execute('SELECT * FROM matching_jobs WHERE ' + ' AND '.join(where) +
                       ' ORDER BY score DESC,julianday(published) DESC,seen_at DESC,key LIMIT ?', params).fetchall()
 
 
 def get(db, key):
-    return db.execute('SELECT * FROM jobs WHERE key=?', (key,)).fetchone()
+    return db.execute('SELECT * FROM listing_jobs WHERE key=?', (key,)).fetchone()
 
 
 def update_status(db, key, status, *, applied_on=None):
@@ -188,10 +224,38 @@ def update_status(db, key, status, *, applied_on=None):
         raise KeyError(key)
 
 
+def applied_job_keys(db):
+    """Include old source keys used by browser bookmarks."""
+    return {row[0] for row in db.execute(f'''WITH applied AS (
+        SELECT key FROM jobs WHERE is_demo=0 AND status IN ({APPLICATION_PLACEHOLDERS})
+    )
+    SELECT key FROM applied
+    UNION SELECT o.external_key FROM job_origins o JOIN applied a ON a.key=o.job_key''',
+    APPLICATION_STATUSES)}
+
+
+def unavailable_job_keys(db):
+    """Include closed postings and their legacy browser bookmark keys."""
+    return {row[0] for row in db.execute('''WITH unavailable AS (
+        SELECT key FROM listing_jobs WHERE is_demo=0 AND is_open=0
+    )
+    SELECT key FROM unavailable
+    UNION SELECT o.external_key FROM job_origins o JOIN unavailable j ON j.key=o.job_key''')}
+
+
+def excluded_software_job_keys(db):
+    """Keep filtered jobs and their legacy bookmark keys out of search results."""
+    return {row[0] for row in db.execute('''WITH excluded AS (
+        SELECT key FROM listing_jobs WHERE is_demo=0 AND software_role_excluded=1
+    )
+    SELECT key FROM excluded
+    UNION SELECT o.external_key FROM job_origins o JOIN excluded j ON j.key=o.job_key''')}
+
+
 def list_applications(db):
     return db.execute(f'''SELECT j.*, a.applied_on,
         COALESCE(d.confirmation, '') AS confirmation, COALESCE(d.recruiter, '') AS recruiter
-        FROM jobs j LEFT JOIN application_activity a ON a.job_key=j.key
+        FROM listing_jobs j LEFT JOIN application_activity a ON a.job_key=j.key
         LEFT JOIN application_details d ON d.job_key=j.key
         WHERE j.is_demo=0 AND j.status IN ({APPLICATION_PLACEHOLDERS})
         ORDER BY j.company COLLATE NOCASE, j.title COLLATE NOCASE, j.key''',
@@ -261,14 +325,14 @@ def apply_next_jobs(db, browser_keys):
             SELECT key FROM browser UNION
             SELECT o.job_key FROM job_origins o JOIN browser b ON b.key=o.external_key
         )
-        SELECT j.key,j.company,j.title,j.location,j.url,d.deadline,
+        SELECT j.key,j.company,j.title,j.location,j.url,j.application_deadline AS deadline,j.saved_deadline,
             CASE WHEN j.provider<>'manual' OR j.matches_profile=1 THEN j.score END AS score
-        FROM jobs j LEFT JOIN job_queue_details d ON d.job_key=j.key
-        WHERE j.is_demo=0 AND j.active=1 AND j.status IN ('new','saved')
+        FROM listing_jobs j LEFT JOIN job_queue_details d ON d.job_key=j.key
+        WHERE j.is_demo=0 AND j.active=1 AND j.software_role_excluded=0 AND j.status IN ('new','saved')
             AND (j.status='saved' OR d.saved=1 OR j.key IN (SELECT key FROM saved))
             AND NOT EXISTS (SELECT 1 FROM application_activity a WHERE a.job_key=j.key)
             AND NOT EXISTS (SELECT 1 FROM skipped_jobs s WHERE s.job_key=j.key)
-        ORDER BY d.deadline IS NULL,d.deadline,score DESC,julianday(j.published) DESC,j.seen_at DESC,j.key''',
+        ORDER BY j.application_deadline IS NULL,j.application_deadline,score DESC,julianday(j.published) DESC,j.seen_at DESC,j.key''',
         (json.dumps(browser_keys),)).fetchall()
 
 
@@ -378,7 +442,7 @@ def update_note(db, key, value):
 def pending_for_channel(db, channel, minimum, limit=200):
     return db.execute('''SELECT j.* FROM matching_jobs j
         LEFT JOIN deliveries d ON j.key=d.job_key AND d.channel=?
-        WHERE d.job_key IS NULL AND j.active=1 AND j.is_demo=0 AND j.notifiable=1
+        WHERE d.job_key IS NULL AND j.is_open=1 AND j.is_demo=0 AND j.notifiable=1
           AND j.score>=? AND j.status NOT IN ('archived','rejected')
           AND NOT EXISTS (SELECT 1 FROM notification_attempts n
               WHERE n.mode='immediate' AND n.channel=? AND n.item=j.key AND n.status<>'retryable')

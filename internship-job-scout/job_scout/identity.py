@@ -2,6 +2,8 @@
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .deadlines import application_deadline
+
 TRACKING = {"tracking", "trid", "gh_src", "fbclid", "gclid", "lever-source"}
 
 
@@ -27,7 +29,8 @@ def seed_origins(db):
     for job in db.execute("SELECT * FROM jobs"):
         _origin(db, job["provider"], job["slug"], job["key"], job["key"], normalized(job["company"]), "",
                 job["title"], job["location"], _term(job["title"], job["description"]),
-                job["url"], job["last_seen"], job["active"], job["matches_profile"])
+                job["url"], job["last_seen"], job["active"], job["matches_profile"],
+                application_deadline(job["description"], job["published"]))
 
 
 def existing_key(db, source, job):
@@ -71,26 +74,28 @@ def _employer(source, job):
 
 
 def _origin(db, provider, slug, external_key, job_key, employer, requisition, title, location, term,
-            url, stamp, active, matches):
+            url, stamp, active, matches, closing_date):
     try:
         link = canonical(url)
     except ValueError:
         link = ""
     db.execute("""INSERT INTO job_origins(provider,slug,external_key,job_key,employer,requisition,
-        title_key,location_key,term_key,url,link_identity,last_seen,active,matches_profile) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        title_key,location_key,term_key,url,link_identity,last_seen,active,matches_profile,closing_date)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(external_key) DO UPDATE SET employer=excluded.employer,
             requisition=COALESCE(NULLIF(excluded.requisition,''),job_origins.requisition),
             title_key=excluded.title_key, location_key=excluded.location_key,term_key=excluded.term_key,url=excluded.url,
             link_identity=excluded.link_identity, last_seen=excluded.last_seen,
-            active=excluded.active,matches_profile=excluded.matches_profile""",
+            active=excluded.active,matches_profile=excluded.matches_profile,closing_date=excluded.closing_date""",
         (provider, slug, external_key, job_key, employer, requisition, normalized(title),
-         normalized(location), term, url, link, stamp, active, matches))
+         normalized(location), term, url, link, stamp, active, matches, closing_date))
 
 
 def record_origin(db, source, job, key, stamp, matches):
     _origin(db, source["provider"], source["slug"], job.key, key, _employer(source, job),
             normalized(job.requisition_id), job.title, job.location, _term(job.title, job.description),
-            job.url, stamp, 1, int(matches))
+            job.url, stamp, 1, int(matches),
+            application_deadline(job.description, job.published, job.application_close))
 
 
 def update_presence(db, source):

@@ -14,7 +14,7 @@ sudo bash deploy/pi/setup.sh
 sudoedit /etc/job-scout/server.env
 ```
 
-The script creates a restricted service account, installs the dependencies and systemd units, and leaves activation to you. Keep `/etc/job-scout/server.env` root-owned and mode 0600. Fill in the exact HTTPS address without a trailing slash and your Tailscale login. Multiple authorized logins can be separated with commas. Add Pushover or SMTP environment variables only if you want those channels. If AI is enabled on the Pi, install `requirements-ai.txt` in the same venv and set its key in the protected environment. Windows notification balloons require Windows.
+The script creates a restricted service account, installs the dependencies and systemd units, and leaves activation to you. Keep `/etc/job-scout/server.env` root-owned and mode 0600. Fill in the exact HTTPS address without a trailing slash and your Tailscale login. Multiple authorized logins can be separated with commas. Add Pushover or SMTP environment variables only if you want those channels. If AI is enabled on the Pi, install `requirements-ai.txt` in the same venv and set `GEMINI_API_KEY` in the protected environment. Windows notification balloons require Windows.
 
 ## 2. Move existing records
 

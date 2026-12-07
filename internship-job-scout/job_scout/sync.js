@@ -115,9 +115,6 @@
     function refresh() {
         const edit = document.activeElement?.matches('.application-details input, .application-details textarea, form select, form input[type=date]');
         if (refreshNeeded && !edit && !manualInProgress() && !operations().length) {
-            const filter = document.getElementById('filter');
-            if (filter) window.history.replaceState({scoutFilters: {query:filter.value,
-                min:document.getElementById('min').value,savedOnly:document.getElementById('saved-only').checked}},'');
             location.reload();
         }
     }

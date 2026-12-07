@@ -8,6 +8,10 @@ TECHNICAL = re.compile(
     r"power distribution|controls?|electromechanical|fpga|asic|rf|radio frequency|pcb|semiconductor|"
     r"microelectronics|analog|digital design|mechatronics|validation|test engineering|systems? engineering|"
     r"battery management|signal integrity|silicon|circuit design|instrumentation|telemetry|plc)\b", re.I)
+EXPLICIT_SOFTWARE_TITLE = re.compile(
+    r"\b(?:software|swe|sde|sdet|sw[- ]+(?:engineering|engineers?|developers?|development|interns?|internship))\b",
+    re.I,
+)
 SOFTWARE_TITLE = re.compile(
     r"\b(?:software|swe|developers?|(?:front|back)[- ]?end|full[- ]?stack|devops|site reliability|"
     r"web development|mobile apps?|cloud|platform engineer(?:s|ing)?|machine learning|computer vision|"
@@ -161,6 +165,9 @@ def _term_evidence(clauses):
 
 
 def is_general_software_role(title, description):
+    # Explicit software titles are excluded across specialties, including embedded and flight software.
+    if EXPLICIT_SOFTWARE_TITLE.search(title):
+        return True
     if HARDWARE_SOFTWARE_TITLE.search(title):
         return False
     software_role = SOFTWARE_TITLE.search(title) or (
