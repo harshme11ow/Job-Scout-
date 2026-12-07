@@ -73,6 +73,16 @@ class SyncTests(unittest.TestCase):
                     self.assertIn('<div class="hero-art" aria-hidden="true"><pre>', body)
                     self.assertNotIn('data-scout-radar', body)
 
+    def test_saved_route_renders_only_shortlisted_cards(self):
+        response = self.write(self.pc, self.one, self.body({'saved': True}))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['job']['saved'])
+        page = self.pc.get('/saved')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('data-key="test:company/', page.text)
+        self.assertNotIn(f'data-key="{self.two.key}"', page.text)
+        self.assertEqual(page.headers.get('Content-Encoding'), 'gzip')
+
     def test_status_cursor_reload_and_idempotent_retry(self):
         payload = self.body({'status':'applied'})
         self.assertTrue(self.pc.get('/api/health').json()['ok'])

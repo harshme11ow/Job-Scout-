@@ -406,9 +406,18 @@ def dashboard_analysis(db, rows, profile, settings, zone):
             return {row["key"]: {"status": "configuration_error"} for row in rows}
     output = {}
     uncached_status = "unavailable" if os.environ.get("GEMINI_API_KEY", "").strip() else "missing_credentials"
+    attempted = set()
+    if rows and settings.get("enabled"):
+        attempted = {row[0] for row in db.execute("""SELECT value FROM json_each(?) AS keys
+            WHERE EXISTS (SELECT 1 FROM assessments WHERE job_key=keys.value)
+               OR EXISTS (SELECT 1 FROM ai_attempts WHERE job_key=keys.value)""",
+            (_json([row["key"] for row in rows]),))}
     for row in rows:
         if row["is_demo"] or not settings.get("enabled"):
             output[row["key"]] = {"status": "demo" if row["is_demo"] else "disabled"}
+            continue
+        if row["key"] not in attempted:
+            output[row["key"]] = {"status": uncached_status}
             continue
         _, signature = assessment_input(row, profile, settings)
         for stage in ("advanced", "primary"):

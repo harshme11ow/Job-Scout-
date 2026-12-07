@@ -12,6 +12,7 @@ from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import __main__ as cli
@@ -76,6 +77,8 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
             yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+
+    app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=3)
 
     @app.middleware('http')
     async def private(request, call_next):
@@ -163,9 +166,13 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
         saved = request.url.path == '/saved'
         with closing(db()) as conn:
             conn.execute('BEGIN')
-            rows = list_jobs(conn, limit=100000)
+            rows = list_jobs(conn, limit=100000, saved_only=saved)
+            telemetry = cli.report_data(conn, rows, options) if not saved else {
+                'assessments': cli.dashboard_analysis(conn, rows, cli.load_profile(options),
+                                                     cli.ai_settings(options), zone),
+            }
             page = dashboard_html(rows, scan_revision=app.state.scanner.status()['revision'], saved_page=saved,
-                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn),
+                                  telemetry=telemetry, skipped_keys=skipped_job_keys(conn),
                                   applied_keys=() if saved else applied_job_keys(conn),
                                   unavailable_keys=unavailable_job_keys(conn),
                                   excluded_software_keys=excluded_software_job_keys(conn),

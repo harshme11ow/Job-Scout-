@@ -196,7 +196,7 @@ def save_board(db, source, jobs, profile, eligible, score, baseline_alerts=False
     return counts, (complete or rolling) and not has_v2_baseline
 
 
-def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, include_inactive=False):
+def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, include_inactive=False, *, saved_only=False):
     where = ['score >= ?']
     params = [min_score]
     if status:
@@ -206,6 +206,9 @@ def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, inclu
         where.append('is_demo=0')
     if not include_inactive:
         where.append('is_open=1')
+    if saved_only:
+        where.append("(status='saved' OR EXISTS (SELECT 1 FROM job_queue_details q "
+                     "WHERE q.job_key=matching_jobs.key AND q.saved=1))")
     params.append(max(0, limit))
     return db.execute('SELECT * FROM matching_jobs WHERE ' + ' AND '.join(where) +
                       ' ORDER BY score DESC,julianday(published) DESC,seen_at DESC,key LIMIT ?', params).fetchall()

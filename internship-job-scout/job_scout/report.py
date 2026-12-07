@@ -402,11 +402,15 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
     }));
     const reportKeys = new Set(cards.map(({key}) => key));
     let saved = new Map();
+    const pendingSaves = new Set();
 
 
     function toggleSaved(key, job) {
         if (window.scoutSync) {
-            window.scoutSync.enqueue(key,{saved:!saved.has(key)});
+            if (!pendingSaves.has(key) && window.scoutSync.enqueue(key,{saved:!saved.has(key)})) {
+                pendingSaves.add(key);
+                update();
+            }
             return;
         }
         try {
@@ -484,7 +488,8 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'save';
-        remove.textContent = 'Remove from saved';
+        remove.disabled = pendingSaves.has(key);
+        remove.textContent = remove.disabled ? 'Save pending…' : 'Remove from saved';
         remove.addEventListener('click', () => toggleSaved(key, job));
         footer.append(remove);
         card.append(title, meta, footer);
@@ -503,7 +508,10 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         let scoreTotal = 0;
         for (const {card, key, job, button} of cards) {
             const isSaved = saved.has(key);
-            if (button) button.textContent = isSaved ? 'Remove from saved' : 'Save internship';
+            if (button) {
+                button.disabled = pendingSaves.has(key);
+                button.textContent = button.disabled ? 'Save pending…' : isSaved ? 'Remove from saved' : 'Save internship';
+            }
             const available = !excluded(key);
             if (available) {
                 tracked++;
@@ -546,6 +554,11 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         message.textContent = 'Saving requires browser storage. Open the dashboard in a regular browser window.';
     }
     document.addEventListener('scout-sync-ready', () => { saved = readSaved(); update(); });
+    document.addEventListener('scout-save-finished', event => {
+        pendingSaves.delete(event.detail);
+        saved = readSaved();
+        update();
+    });
     const filters = window.history.state?.scoutFilters ?? {};
     input.value = filters.query ?? '';
     min.value = filters.min ?? '0';
