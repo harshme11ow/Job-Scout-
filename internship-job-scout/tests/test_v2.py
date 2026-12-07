@@ -194,7 +194,15 @@ class V2Tests(unittest.TestCase):
         self.assertTrue(response.complete)
         self.assertEqual((response.input_tokens, response.output_tokens), (12, 17))
         params = adapter.client.interactions.create.call_args.kwargs
-        self.assertFalse(params['response_format']['schema']['additionalProperties'])
+        schema = params['response_format']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertIn('pcb', payload['evidenced_matching_skills'])
+        self.assertEqual(schema['properties']['matching_skills']['items']['enum'],
+                         payload['evidenced_matching_skills'])
+        no_skills, _ = assessment_input({**row, 'description': 'General internship.'}, PROFILE, self.ai)
+        adapter.assess('gemini-3.5-flash-lite', no_skills, 1000)
+        empty_schema = adapter.client.interactions.create.call_args.kwargs['response_format']['schema']
+        self.assertEqual(empty_schema['properties']['matching_skills']['maxItems'], 0)
         self.assertEqual(params['response_format']['mime_type'], 'application/json')
         self.assertEqual(params['generation_config']['max_output_tokens'], 1000)
         self.assertEqual(params['tools'], [])

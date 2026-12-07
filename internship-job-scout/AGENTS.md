@@ -113,7 +113,7 @@ The default immediate threshold is 75 and the daily digest threshold is 55 in `c
 
 **Change the dashboard:** Keep it local/offline, responsive, accessible, searchable, and safe against HTML/JS injection; do not introduce CDN dependencies or third-party analytics without explicit approval. The live dashboard can record application status and outcomes in local SQLite. The offline snapshot remains read-only except for the browser shortlist.
 
-Use the Harshaa's Originals palette for the dashboard and ASCII art. Match the Prussian blue, navy, ice blue, and cyan color variables in the portfolio's `website/src/styles/global.css` when updating `job_scout/report.css`.
+Match the HarshyPi Home Lab theme when updating `job_scout/report.css`. Use its navy surfaces, blue and cyan accents, pill navigation, and DM Sans and IBM Plex Mono font stacks. Keep the shared Harshaa's Originals Prussian blue accent and offline font fallbacks.
 
 **Change Windows scheduling:** Make task installation/removal safe and idempotent. Never enable or alter scheduled jobs without the user's request. A sleeping/off computer does not perform scans; explain this limitation rather than implying 24/7 cloud monitoring.
 

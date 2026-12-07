@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-from .store import APPLICATION_STATUSES, STATUSES, _mark_new_application, connect, now_utc
+from .store import APPLICATION_STATUSES, SCHEMA_VERSION, STATUSES, _mark_new_application, connect, now_utc
 
 GROUPS = {
     'status': 'tracking', 'saved': 'tracking', 'skipped': 'tracking', 'applied_on': 'tracking',
@@ -85,14 +85,20 @@ def _triggers():
 
 def prepare_database(path, backup_path=None):
     path = Path(path)
+    initialized = False
     if path.is_file():
         with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='sync_database' AND type='table'").fetchone():
-                if db.execute('SELECT 1 FROM sync_database WHERE id=1').fetchone():
-                    return None
-        backup_path = backup_path or path.with_name(path.name + '.pre-sync-' + uuid4().hex + '.sqlite3')
+                initialized = db.execute('SELECT 1 FROM sync_database WHERE id=1').fetchone() is not None
+            version = db.execute('PRAGMA user_version').fetchone()[0]
+        if initialized and version >= SCHEMA_VERSION:
+            return None
+        upgrade = f'pre-schema-{version}' if initialized else 'pre-sync'
+        backup_path = backup_path or path.with_name(f'{path.name}.{upgrade}-{uuid4().hex}.sqlite3')
         backup_database(path, backup_path)
     with closing(connect(path)) as db:
+        if initialized:
+            return backup_path
         db.executescript('BEGIN IMMEDIATE;\n' + SCHEMA + '\n'.join(_triggers()))
         try:
             db.execute('INSERT OR IGNORE INTO sync_database VALUES (1,?)', (str(uuid4()),))

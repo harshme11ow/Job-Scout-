@@ -263,7 +263,6 @@ def main():
     options = {key:value for key,value in vars(args).items() if key not in ('db','port','public_origin','require_private') and value}
     app = create_app(default_options(args.db, **options), port=args.port,
                      public_origin=args.public_origin, allowed_users=users,
-                     poll_ms=30000 if args.require_private else 10000,
                      managed_schedule=os.getenv('SCOUT_MANAGED_SCHEDULE') == '1')
     backup = sync.prepare_database(args.db)
     if backup:

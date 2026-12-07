@@ -11,6 +11,8 @@ from .models import valid_posting_url
 from .scoring import is_general_software_role
 from .v2_schema import SCHEMA
 
+SCHEMA_VERSION = 3
+
 APPLICATION_STATUSES = ('applied', 'ghosted', 'rejected', 'interview', 'offer')
 STATUSES = ('new', 'saved', *APPLICATION_STATUSES, 'archived')
 APPLICATION_PLACEHOLDERS = ','.join('?' for _ in APPLICATION_STATUSES)
@@ -93,12 +95,12 @@ def connect(path, *, exclude_general_software=False, zone=timezone.utc):
 
 
 def _migrate_deadlines(db):
-    if db.execute('PRAGMA user_version').fetchone()[0] >= 3:
+    if db.execute('PRAGMA user_version').fetchone()[0] >= SCHEMA_VERSION:
         return
     with db:
         db.execute('BEGIN IMMEDIATE')
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if version >= 3:
+        if version >= SCHEMA_VERSION:
             return
         if not any(column['name'] == 'closing_date' for column in db.execute('PRAGMA table_info(job_origins)')):
             db.execute('ALTER TABLE job_origins ADD COLUMN closing_date TEXT')
@@ -111,7 +113,7 @@ def _migrate_deadlines(db):
                 deadline = application_deadline(job['description'], job['published'])
                 if deadline:
                     db.execute('UPDATE job_origins SET closing_date=? WHERE external_key=?', (deadline, job['key']))
-        db.execute('PRAGMA user_version = 3')
+        db.execute(f'PRAGMA user_version = {SCHEMA_VERSION}')
 
 
 def _has_match_column(db):

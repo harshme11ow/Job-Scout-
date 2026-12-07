@@ -61,7 +61,7 @@ The import preserves previously made server bookmark decisions and matches entri
 
 ## Schedule and notifications
 
-The tick timer checks for due work every five minutes. The app keeps its configured hourly scan cadence, per-source pacing and backoff, and daily digest at 9 a.m. New York time. Logs and schedule history show completed and failed boards. Edit persistent JSON with `sudoedit /etc/job-scout/config/<name>.json`. Restart the dashboard after changing configuration it reads at startup. A later deployment preserves these files.
+The tick timer checks for due work every five minutes. The app keeps its configured hourly scan cadence, per-source pacing and backoff, and daily digest at 9 a.m. New York time. Logs and schedule history show completed and failed boards. Edit persistent JSON with `sudoedit /etc/job-scout/config/<name>.json`. Restart the dashboard after changing configuration it reads at startup. A later deployment preserves these settings. During an OpenAI-to-Gemini upgrade, deployment switches the model IDs and prices to the Gemini release defaults while preserving the AI toggle, thresholds, budgets, and limits. Provider metadata follows the release during rollback. Gemini uses `GEMINI_API_KEY` from the protected environment file.
 
 Use `sudoedit /etc/job-scout/server.env` for the following settings. Restart the dashboard after changing its origin or allowlist. The next tick and backup load their environment at launch.
 

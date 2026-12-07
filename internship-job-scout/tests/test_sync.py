@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -115,6 +116,42 @@ class SyncTests(unittest.TestCase):
                          (True,'CLI note','interview','ENG-12','Recruiter'))
         self.assertEqual(self.pc.get('/applications').status_code,200)
         self.assertIn('CLI note',self.pc.get('/applications').text)
+
+    def test_private_launcher_keeps_ten_second_sync_polling(self):
+        from job_scout.server import main
+
+        origin = 'https://scout.example.test'
+        argv = ['job_scout.server', '--db', str(self.db_path), '--require-private', '--public-origin', origin]
+        with patch.object(sys, 'argv', argv), patch.dict('os.environ', {
+            'SCOUT_ALLOWED_TAILSCALE_USERS': 'owner@example.test',
+            'SCOUT_MANAGED_SCHEDULE': '1',
+        }), patch('uvicorn.run') as run:
+            main()
+        app = run.call_args.args[0]
+        with TestClient(app, base_url=origin) as browser:
+            page = browser.get('/', headers={'Tailscale-User-Login': 'owner@example.test'})
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('data-poll="10000"', page.text)
+        self.assertNotIn('id="auto-scan"', page.text)
+
+    def test_old_synchronized_database_gets_a_verified_pre_upgrade_backup(self):
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute('ALTER TABLE job_origins DROP COLUMN closing_date')
+            db.execute('PRAGMA user_version = 2')
+            db.execute('UPDATE jobs SET notes=? WHERE key=?', ('Existing note', self.one.key))
+        backup = prepare_database(self.db_path)
+        self.assertIsNotNone(backup)
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
+            self.assertEqual(db.execute('SELECT notes FROM jobs WHERE key=?', (self.one.key,)).fetchone()[0],
+                             'Existing note')
+        state = self.pc.get('/api/bootstrap').json()
+        self.assertEqual(state['server_id'], self.initial['server_id'])
+        self.assertEqual(self.state(self.pc, self.one)['notes'], 'Existing note')
+        with closing(sqlite3.connect(self.db_path)) as db:
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 3)
+        self.assertIsNone(prepare_database(self.db_path))
 
     def test_verified_backup_and_safe_shortlist_import(self):
         verify(self.backup)
