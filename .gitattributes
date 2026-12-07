@@ -1,0 +1,3 @@
+internship-job-scout/deploy/pi/*.sh text eol=lf
+internship-job-scout/deploy/pi/*.service text eol=lf
+internship-job-scout/deploy/pi/*.timer text eol=lf

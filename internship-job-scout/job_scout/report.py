@@ -4,7 +4,9 @@ import html
 import json
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
+from functools import cache
 from pathlib import Path
+from textwrap import dedent
 from .locations import STATE_NAMES, us_locations
 from .models import posting_date_label, valid_posting_url
 from .store import APPLICATION_STATUSES
@@ -50,14 +52,14 @@ def _job_cards(rows, live, initially_hidden=False, assessments=None, skipped_key
           data-posted="{h(row['published'])}" data-location-aliases="{h(json.dumps(location_aliases))}"{hidden}>
           <div class="job-head"><div><div class="company">{h(row['company'])}</div><h2>{h(row['title'])}</h2></div>
           <div class="score" aria-label="Deterministic score">{row['score']}<span>/100</span></div></div>
-          <div class="meta">📍 <span class="location">{h(row['location'])}</span> &nbsp; · &nbsp; {h(row['provider'].title())} &nbsp; · &nbsp;
+          <div class="meta"><span class="location">{h(row['location'])}</span> · {h(row['provider'].title())} ·
            <span class="status">{h(badge_text)}</span>{skip_badge}</div>
           <div class="meta posted">{h(date)}</div>{availability}
           <p>{h(desc)}{'…' if len(row['description'])>380 else ''}</p>
-          <details><summary>Why it matched + items to verify</summary><ul>{why}</ul>{notices}</details>
+          <details><summary>Match reasons and eligibility checks</summary><ul>{why}</ul>{notices}
+          <code>{h(row['key'])}</code></details>
           {analysis}
-          <footer><div class="job-actions">{link}{save_button}{application_button}{skip_button}</div>
-          <code>{h(row['key'])}</code></footer></article>''')
+          <footer><div class="job-actions">{link}{save_button}{application_button}{skip_button}</div></footer></article>''')
     return ''.join(cards)
 
 
@@ -168,86 +170,152 @@ def _telemetry_html(data):
     <ul>{delivery}</ul></details></section>'''
 
 
+SYNC_SLOT = '<!-- job-scout-sync -->'
+
+ASCII_ART = {
+    '/': r"""
+                                  =+:I. -I:I:++:
+                             -:. :.::. :-|:-  I.:: -+
+                          ..=###+#++#+#==###=++=::..-.:|=
+                       -#+++#+++++#+=##+=+-+##+#+=+#.||:--+
+                     |+=#::=+#::-:-=-==-:=+=++=-==#+===::|:-:-
+                   .+#+::+::*:#:=+::-:+-=:+=-=::=  ++=#+#===.--+
+                 .=:+::=:-==::::+::.:+.:+++::+:::#**##.-+#++I::=+
+                +=:++=:++:+#+: --:-:--:----=:-=::: +:::+++=#==-::|=
+               ##:=--++::. :-===-: .:. ..: ..=--+-.:+#---=-#+++I-..=
+              --+-::+:+:..-:-: : ..:.. ..-  . ....:=::::::-+. =+=-:I=
+             =+:-:-::. :+=-.  ..:-:-=:=-=:-++.....::=::++:=--:-=-#|--:
+            +:==:=::= ::=  .  --::-..  . -..+--=-:::::##++::--::-++=-|:
+            +***+::- =-::.:.::-:  .. .   = .. ..==-.:++++-::+-:-=++#|-:+
+            ## +:+..=:::.:.=--. .. =:--::==--..:: -#+++ .:=.+:==-. ====:+
+           .+-+:+  +-:  ..== :  .:::=.::.- :==::::++++:.: ==:++-:===++:-=
+          #---++:+.=-.:::-:  :. --::..  .: .. :-+++.:::.:..=-.+:*# =====-+
+          =+:::::++=-:.  =-:  .-=: ..:----- . +++-:  .:: . .-:+:##:=+=#::|
+          ++-++:-::-:  . =: ..-= :: -=-:.-:-+++ : =. .::-....:.:+---:-+-=-
+          -=-=+:::W--= .-- .:.-  ..:= :. -+++-.: .=-. :.:-.  :-:::--=++-- .
+          +:==:++:.-.: .:- . :--====:-:::++.  = .  -..  :=.:  = ::-::=-+:|-
+          +=-::+:+ ::    :. ::=- . =:..+++  :-=:==:-=: .--. . : ++-=+====:+
+           -:-++:=.:-.:..::. :=-:. .:-. .- :::-  . -=:  == .--:E+:--==++=|
+           #==::::=.:   ..-::.::-... :=----:::.:. -=   :=::  .- :#--=-:+|:
+           =:-#+::-+:-:. .-:.:. -=:..::::==.:.: :.:-. :.=:..::-:::=:-++# .
+            =++*+:.+ --::: -=.: ::--.....=. .: -=--.:. -=  ..-:.++:----+:=
+             #-+++:.+:=-.. .-:-:... =--:--:--:-=-:    --.:..-:::+:-::++-:
+             +--=+++:=.--..  ::-=..:.:.----:=:   ..:=--:.. ---:+:::+-:=.=
+               :--++::=+:=  . .=-:=:    :- ..:...:=-- .::.-=-.++** +=+-
+               -=:=++:::=.=: :.:: --:--::- :.=.=--:=: ...-:.-+::-+:++#:
+                +=--++:: -+::- : . .:. ==::---:  :     =:++=:==-=:=++=
+                  =::::++.:- :--:-...:.. ......   : -:-:.: +:+:--=.#:
+                   -=-=::+:#::-..+=--=   -  .  :----=-.+:::+::=++=+
+                     =:=:+:=++::=-+..--:---:=-==:=:.=: ::++--::--=
+                       -:===:++:++ ..-+=S+-+++++:: .=+::+:::===+
+                         .::**#=:.::::+:+:+::+::+:::=+::=:-==#
+                            +.=:=:::BRG 045:..+++*++:-:==+++
+                               +- : ..: ::::: :::*:+-+=:#
+                                    #+=++:::.:= =-=+
+    """,
+    '/saved': r"""
+                     .--------.
+              _______|        |__
+             /                   \
+            +---------------------+
+            |      .--------.     |
+            |      |        |     |
+            |      |  /\    |     |
+            |      |_/  \___|     |
+            '---------------------'
+    """,
+    '/apply-next': r"""
+              .----------------------.
+              |    [x]  ----------   |
+              |    [ ]  ----------   |        .
+              |    [ ]  -------      |   ---->+
+              |    [ ]  ----------   |
+              '----------------------'
+    """,
+    '/applications': r"""
+              .--------------.
+              |  __________  |---.
+              |  __________  |   |---.
+              |  ______      |   |   |
+              |              |   |   |
+              '--------------'   |   |
+                 '---------------'   |
+                     '---------------'
+    """,
+    '/activity': r"""
+              .----------------------.
+              |                 .+   |
+              |        .+      /     |
+              |       /  \_.--'      |
+              |  .+--'               |
+              |_/____________________|
+    """,
+}
+
+
+def _page_intro(title, route, description='', actions=''):
+    subtitle = f'<p class="subtitle">{h(description)}</p>' if description else ''
+    style = 'hero' if route == '/' else 'hero hero-compact'
+    art = h(dedent(ASCII_ART[route]).strip('\n'))
+    if route == '/':
+        illustration = f'''<div class="hero-art hero-radar">
+        <canvas class="radar-model" data-scout-radar aria-hidden="true" hidden></canvas>
+        <pre class="radar-frame" aria-hidden="true">{art}</pre>
+        <button type="button" class="radar-toggle" aria-label="Pause radar animation" aria-pressed="false" hidden>
+          <span aria-hidden="true">||</span>
+        </button></div>'''
+    else:
+        illustration = f'<div class="hero-art" aria-hidden="true"><pre>{art}</pre></div>'
+    return f'''<section class="{style}" aria-labelledby="page-title">
+    <div class="hero-copy"><h1 id="page-title">{h(title)}</h1>{subtitle}{actions}</div>
+    {illustration}</section>'''
+
+
+@cache
 def _report_style():
-    return '''
-    :root{color-scheme:dark;--bg:#0b1020;--panel:#121b30;--line:#27344b;--text:#f1f5fa;--muted:#a6b5cb;--accent:#72bdff}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;line-height:1.5}
-    .wrap{max-width:1130px;margin:0 auto;padding:36px 20px 70px}header{margin-bottom:24px}
-    .eyebrow{color:var(--accent);letter-spacing:.18em;font-size:.75rem;font-weight:800;text-transform:uppercase}
-    h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.05em;line-height:1.1;margin:12px 0}
-    .subtitle{color:var(--muted);max-width:800px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}
-    .kpi{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
-    .kpi b{display:block;font-size:2rem;line-height:1.1}.kpi span{font-size:.85rem;color:var(--muted)}
-    .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:25px 0}.bar input[type="search"],.bar select{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px;color:var(--text);font-size:.95rem}.bar input[type="search"]{flex:1 1 160px;min-width:0}
-    #count{color:var(--muted);font-size:.82rem;white-space:nowrap}.jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-    .job{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:21px;display:flex;flex-direction:column;gap:10px}
-    .job-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.company{text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;color:var(--accent);font-weight:700}
-    h2{font-size:1.24rem;line-height:1.25;margin:7px 0 0;letter-spacing:-.02em}.score{font-size:1.6rem;font-weight:800;line-height:1;white-space:nowrap}.score span{font-size:.72rem;color:var(--muted)}
-    .meta{font-size:.82rem;color:var(--muted)}.status{color:#9ce7bc;font-weight:700;font-size:.72rem}.job p{color:#bdc9d9;font-size:.9rem;margin:0}
-    details{font-size:.86rem;color:var(--muted)}summary{cursor:pointer;color:#c4d9f6;font-weight:600}details ul{margin:10px 0;padding-left:22px}.flag{padding:5px 0;color:#f4cd88}
-    footer{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:13px;border-top:1px solid var(--line)}
-    footer a{background:#255c99;color:#fff;text-decoration:none;border-radius:8px;padding:9px 13px;font-size:.83rem;font-weight:700}footer a:hover{background:#3578bc}
-    .save{cursor:pointer;border:1px solid var(--accent);border-radius:8px;padding:8px 12px;background:transparent;color:var(--accent);font:inherit;font-size:.83rem}.save:hover{background:#11243a}
-    code{font-size:.68rem;color:#8e9db5;overflow-wrap:anywhere}.saved-filter{white-space:nowrap}.saved-history{margin-top:24px}
-    .telemetry{margin:12px 0}.telemetry details{margin-top:8px}
-    .coverage-scroll{overflow-x:auto;margin-top:12px}.coverage-scroll table{width:100%;border-collapse:collapse}.coverage-scroll th,.coverage-scroll td{padding:7px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}.coverage-scroll a{color:var(--accent)}.coverage-scroll small{color:var(--muted)}
-    .scan-controls{padding:14px 16px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
-    .scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px}.scan-controls p{margin:8px 0 0;color:var(--muted);font-size:.9rem}
-    .scan-actions button:disabled{cursor:default;opacity:.55}
-    .page-nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}.page-nav a{color:var(--accent)}.page-nav [aria-current]{color:var(--text)}
-    .job-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-    .outcome-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
-    .outcome-form label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
-    .outcome-form select,.outcome-form input[type="date"]{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-    .activity-summary,.activity-calendar{padding:clamp(12px,3vw,22px);margin-bottom:16px}
-    .activity-summary h2,.activity-calendar h2{margin:0}
-    .activity-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 12px}
-    .activity-stats .kpi{padding:10px;background:var(--bg)}
-    .activity-progress{width:100%;height:12px;accent-color:var(--accent)}
-    .activity-month,.activity-month nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-    .activity-month{justify-content:space-between;margin-bottom:10px}
-    .activity-month a,.activity-jobs a,.activity-summary a{color:var(--accent)}
-    .activity-calendar table{border-collapse:separate;border-spacing:3px;table-layout:fixed;width:100%}
-    .activity-calendar th{color:var(--muted);font-size:.8rem;font-weight:600}
-    .activity-calendar td{text-align:center;padding:0}
-    .calendar-day{display:grid;min-height:52px;place-content:center;gap:1px;padding:3px 1px;border:1px solid var(--line);border-radius:8px;color:var(--text);text-decoration:none;font-size:.9rem}
-    .calendar-day small{color:var(--accent);font-size:.76em;font-weight:600}
-    .calendar-day:hover,.calendar-day[aria-current]{background:#202e46;border-color:var(--accent)}
-    .calendar-day.goal-met small{color:#9ce7bc}
-    .calendar-day.future{color:var(--muted);border-color:transparent}
-    .activity-jobs{margin:8px 0 0;padding-left:22px}
-    .activity-jobs li{margin:5px 0}
-    .queue-panel{margin:16px 0}.queue-panel h2,.queue-group h2{margin:0 0 10px}
-    .queue-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}
-    .queue-form label,.queue-deadline label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
-    .queue-form input,.queue-deadline input{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-    .queue-group{margin-top:22px}.queue-card form{margin:0}
-    .queue-deadline{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
-    .queue-panel a{color:var(--accent)}
-    .application-details .queue-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
-    .application-details .notes{grid-column:1/-1}
-    .application-details textarea{width:100%;min-height:96px;resize:vertical;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-    #scout-sync:not([data-ready]) ~ * .application-details textarea,#scout-sync:not([data-ready]) ~ * .application-details input{pointer-events:none;opacity:.7}
-    .skip-undo{padding:3px 8px;margin-left:3px}
-    .skipped-list{display:grid;gap:8px;padding:0;list-style:none}
-    .skipped-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
-    .skipped-list form{flex-shrink:0}
-    [hidden]{display:none!important}
-    @media(max-width:760px){.jobs{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.bar{flex-wrap:wrap}.bar input[type="search"]{min-width:100%}}
-    '''
+    return Path(__file__).with_name('report.css').read_text(encoding='utf-8')
 
 
-def _report_page(title, content, script=''):
+@cache
+def _radar_script():
+    return Path(__file__).with_name('radar.js').read_text(encoding='utf-8')
+
+
+REPORT_FAVICON = (
+    'data:image/png;base64,'
+    'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAClElEQVR4nOyXXUiTURjHfzOZ9OHS'
+    '1MyPzJJajXBllO4iPyj0IroolVYpJggRdGUY1IV4USKlEHUjZIhoX9S6qRslSvNiCaGN3GSCNc0s'
+    'wwtRFyjBOietptuSzbX3pj+873nOec7znv95Pg7nDUNhhKEwFCcQXlTd7CKEGP843NXdXJP7m4B8'
+    'PX/cQqjgwmWI2pGnnxx8aZH9kIdAhUpNuKsFnU6tCIEF6KPYeFkK4SgEEYpL+4oqrYoRkKGIiU+4'
+    'rRgBCU1M7Pog5cBRCtruUfmwnvQkvwx95cAx7r44R1bkCKb9FVyUQ8br9F3Qo3F0kFZcv3h6iQHt'
+    'WnD2d1Fyo4PC1MXqqTELproqrpg9VwqCB3axNzNV7GQS+5OnbouOMOQYYXRauDpRT3n1VY7zLwgU'
+    'GDmQLNpRG+a+X4Mz2O5XkF9cQc7pZ9jkUGw8WV7MV5iEsWjztiO8z4eeB8ziP5YhsInsR010SFG9'
+    'Ac1SdZKRDK1onWL3bRNuinXoTgq7QoiISUE6iLH3mPwnoCYuNYU4H9roUh0Jov3cbeLLEp0mMeUP'
+    '4ekBrlXV0uPlG8vkgKyCfNLk02Bhyl21xohhdxTMOehtHVhiN8PrBmFztpNR2Y1UkzztfYWAkzCi'
+    '1MBOWXqDZuzffEzqvcMruxTSyD6fThAJZGPIlIFZXHqeGKexf+inlJxxIohlWHAIbTR8t7+hs+/v'
+    'Uz/VWRbKUM+pMk+9St6I/LuQiNKru8kR7RzWxjO0txMwDheVBXYOOFpv0YQTp5UVIwACE8xaJwI6'
+    'dLwhbHjwnVFcDuZQCKvG+s3W1XFbpSdyCTG26fbMV8EkX2tF8xYFMF+GNpsMQbkSoVC5dw6W13TG'
+    'b96SQwihQmH8/zn9AQAA//8EeQb+AAAABklEQVQDALPFuCFOtOpfAAAAAElFTkSuQmCC'
+)
+
+
+def _report_page(title, content, script='', *, current=None):
     script_element = f'<script>{script}</script>' if script else ''
+    navigation = _navigation(current) if current else ''
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" type="image/png" sizes="32x32" href="{REPORT_FAVICON}">
     <title>{h(title)} · Job Scout</title><style>{_report_style()}</style></head>
-    <body><main class="wrap">{content}</main>{script_element}</body></html>'''
+    <body><a class="skip-link" href="#main-content">Skip to content</a><div class="wrap">
+    <header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">&gt;_</span>
+    <span>Job Scout</span></div>{navigation}{SYNC_SLOT}</header>
+    <main id="main-content">{content}</main></div>{script_element}</body></html>'''
 
 
 def _navigation(current):
     links = []
-    for path, label in (('/', 'Internship matches'), ('/saved', 'Saved jobs'),
+    for path, label in (('https://harshypi.taildac125.ts.net:8443/', 'Home Lab'),
+                        ('/', 'Internship matches'), ('/saved', 'Saved jobs'),
                         ('/apply-next', 'Apply Next'), ('/applications', 'Applications'),
                         ('/activity', 'Application activity')):
         active = ' aria-current="page"' if path == current else ''
@@ -293,7 +361,7 @@ SKIP_UNDO_SCRIPT = '''
 
 
 def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *, skipped_keys=(), applied_keys=(),
-                   unavailable_keys=(), excluded_software_keys=()):
+                   unavailable_keys=(), excluded_software_keys=(), managed_schedule=False):
     live = scan_revision is not None or saved_page
     interviewed = sum(row["status"] == "interview" for row in rows)
     if not saved_page:
@@ -535,12 +603,15 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
     '''
     scan_controls = ''
     if scan_revision is not None and not saved_page:
+        auto_control = '' if managed_schedule else (
+            '<label><input id="auto-scan" type="checkbox" disabled> Auto-scan'
+            '<span id="scan-interval"></span></label>')
         scan_controls = f'''
-        <section class="scan-controls" aria-label="Scan controls" data-scan-revision="{scan_revision}">
-        <div class="scan-actions"><button class="save" id="scan-now" type="button" disabled>Scan now</button>
-        <label><input id="auto-scan" type="checkbox" disabled> Auto-scan<span id="scan-interval"></span></label></div>
-        <p id="scan-status" role="status">Checking scanner status…</p>
-        <p id="scan-refresh"></p><p id="scan-next" hidden></p></section>'''
+        <section class="hero-scan" aria-label="Scan controls" data-scan-revision="{scan_revision}">
+        <div class="scan-actions"><button class="save primary" id="scan-now" type="button" disabled>Scan now</button>
+        {auto_control}</div>
+        <div class="scan-feedback"><p id="scan-status" role="status">Checking scanner status…</p>
+        <p id="scan-refresh"></p><p id="scan-next" hidden></p></div></section>'''
         script += '''
         const scanControls = document.querySelector('[data-scan-revision]');
         const scanButton = document.getElementById('scan-now');
@@ -551,13 +622,14 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         const intervalLabel = document.getElementById('scan-interval');
         let requesting = false;
         let requestId = 0;
+        let scannerRunning = false;
         async function syncScanner(action) {
             if (requesting && !action) return;
             const currentRequest = ++requestId;
             requesting = true;
             if (action) {
                 scanButton.disabled = true;
-                autoScan.disabled = true;
+                if (autoScan) autoScan.disabled = true;
             }
             try {
                 const response = await fetch(action || '/scan/status', {
@@ -570,10 +642,13 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
                     location.reload();
                     return;
                 }
-                autoScan.checked = state.auto;
-                autoScan.disabled = false;
+                if (autoScan) {
+                    autoScan.checked = state.auto;
+                    autoScan.disabled = false;
+                    intervalLabel.textContent = ' every ' + state.interval_minutes + ' minutes';
+                }
+                scannerRunning = state.running;
                 scanButton.disabled = state.running;
-                intervalLabel.textContent = ' every ' + state.interval_minutes + ' minutes';
                 let summary = 'Ready to scan.';
                 if (state.running) {
                     summary = 'Checking employer boards…';
@@ -600,18 +675,22 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
                     : '';
             } catch {
                 if (currentRequest !== requestId) return;
-                scanStatus.textContent = 'Scanner disconnected. Keep the live dashboard terminal open.';
+                scanStatus.textContent = 'Scanner disconnected. Reconnect to the dashboard to try again.';
                 scanButton.disabled = true;
-                autoScan.disabled = true;
+                if (autoScan) autoScan.disabled = true;
             } finally {
                 if (currentRequest === requestId) requesting = false;
             }
         }
 
         scanButton.addEventListener('click', () => syncScanner('/scan/now'));
-        autoScan.addEventListener('change', () => syncScanner('/scan/auto/' + (autoScan.checked ? 'on' : 'off')));
+        autoScan?.addEventListener('change', () => syncScanner('/scan/auto/' + (autoScan.checked ? 'on' : 'off')));
         syncScanner();
-        setInterval(syncScanner, 3000);
+        setInterval(() => { if (!document.hidden && (autoScan || scannerRunning)) syncScanner(); }, 3000);
+        if (!autoScan) {
+            setInterval(() => { if (!document.hidden && !scannerRunning) syncScanner(); }, 30000);
+            window.addEventListener('online', () => syncScanner());
+        }
         '''
 
     if live:
@@ -680,27 +759,37 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         }
         '''
     title = 'Saved jobs' if saved_page else 'Internship matches'
-    subtitle = '' if saved_page else '<div class="subtitle">Postings matched to your target term, class year, and degree. Read the eligibility flags before applying.</div>'
+    route = '/saved' if saved_page else '/'
+    description = '' if saved_page else 'Internships matched to your target term, class year, and degree.'
     summary = f'''<section class="kpis"><div class="kpi"><b id="tracked-count">{len(rows)}</b><span>Tracked opportunities</span></div>
     <div class="kpi"><b id="average-score">{average}</b><span>Average relevance</span></div>
     <div class="kpi"><b id="saved-count">0</b><span id="saved-label">Saved in this browser</span></div>
     <div class="kpi"><b id="interview-count">{interviewed}</b><span>Interviews</span></div></section>'''
+    diagnostics = ''
+    if telemetry and not saved_page:
+        diagnostics = (f'<details class="diagnostics"><summary>Scan history and source health</summary>'
+                       f'{_telemetry_html(telemetry)}{_coverage_html(telemetry.get("coverage"))}</details>')
+    actions = scan_controls
     if saved_page:
-        summary = ('<p class="subtitle"><span id="saved-count">0</span> <span id="saved-label">saved in this browser</span></p>'
-                   '<button class="save" type="button" id="export-browser-shortlist" hidden>Export browser shortlist</button>')
+        summary = ''
+        actions = ('<div class="saved-summary"><p class="subtitle"><span id="saved-count">0</span> '
+                   '<span id="saved-label">saved in this browser</span></p>'
+                   '<button class="save" type="button" id="export-browser-shortlist" hidden>'
+                   'Export browser shortlist</button></div>')
     saved_filter = '<input type="checkbox" id="saved-only" checked hidden data-saved-page="true">' if saved_page else (
         '<label class="saved-filter"><input type="checkbox" id="saved-only" disabled> Saved only</label>'
     )
+    empty_message = 'No internships match these filters.' if cards else 'No internships to show yet.'
     empty_hidden = ' hidden' if cards else ''
-    empty_report = '' if saved_page else f'<p id="empty-report"{empty_hidden}>No internships to show.</p>'
+    empty_report = '' if saved_page else f'<p class="empty-state" id="empty-report"{empty_hidden}>{empty_message}</p>'
     applied_state = f'<span id="applied-state" data-keys="{h(json.dumps(sorted(applied_keys)))}" hidden></span>' if not saved_page else ''
     skip_state = f'<span id="skip-state" data-keys="{h(json.dumps(sorted(skipped_keys)))}" hidden></span>' if live else ''
     availability_state = f'<span id="availability-state" data-keys="{h(json.dumps(sorted(unavailable_keys)))}" hidden></span>'
     software_state = f'<span id="software-filter-state" data-keys="{h(json.dumps(sorted(excluded_software_keys)))}" hidden></span>'
-    page = f'''<header><div class="eyebrow">Job Scout · Tracking + Alerts</div>
-    <h1>{title}</h1>{subtitle}{_navigation('/saved' if saved_page else '/') if live else ''}</header>
-    {scan_controls}{_telemetry_html(telemetry) if not saved_page else ''}
-    {_coverage_html((telemetry or {}).get('coverage')) if not saved_page else ''}{summary}
+    updated = (f'<p class="meta report-footer">Snapshot generated {datetime.now():%Y-%m-%d %H:%M}.</p>'
+               if not live else '')
+    page = f'''{_page_intro(title, route, description, actions)}{summary}{diagnostics}
+    {'' if saved_page else '<h2 class="result-heading" id="job-listings">Job listings</h2>'}
     <div class="bar">
       <input type="search" aria-label="Search jobs" id="filter" placeholder="Search company, role, or location…">
       <input type="search" aria-label="Filter by location" id="location-filter" placeholder="City or state" list="location-suggestions">
@@ -715,11 +804,13 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
     </div>
     <p id="save-message" class="subtitle" role="status"></p>{skip_state}{applied_state}{availability_state}{software_state}
     {'<p id="application-message" class="subtitle" role="status" tabindex="-1"></p>' if live else ''}
-    <section class="jobs" id="report-jobs">{cards}{empty_report}</section>
-    <p id="empty-saved" class="subtitle" hidden></p>
+    <section class="jobs" id="report-jobs" aria-labelledby="{'page-title' if saved_page else 'job-listings'}">{cards}{empty_report}</section>
+    <p id="empty-saved" class="empty-state" hidden></p>
     <section id="saved-history" class="saved-history" hidden><h2>Saved outside this report</h2><div class="jobs"></div></section>
-    <p class="subtitle" style="margin-top:24px;font-size:.8rem">Generated locally {h(datetime.now().strftime('%Y-%m-%d %H:%M'))}. Official postings may change or close. No tracking scripts or third-party assets.</p>'''
-    return _report_page(title, page, script)
+    {updated}'''
+    if not saved_page:
+        script = _radar_script() + '\n' + script
+    return _report_page(title, page, script, current=route if live else None)
 
 
 def _application_details(row, saved):
@@ -777,16 +868,17 @@ def applications_html(rows, updated=False, *, today=None, date_updated=False, de
         <input type="hidden" name="value" value="no">
         <button class="save" type="submit">Mark as not applied</button></form></footer>
         </article>''')
-    content = '''<p>Mark a listing as applied on the internship matches page to start tracking it.</p>'''
+    content = '''<p class="empty-state">Mark a listing as applied to start tracking it.
+    <a href="/">Browse internship matches</a></p>'''
     if cards:
         content = f'<section class="jobs">{"".join(cards)}</section>'
     feedback = ''
     if updated or date_updated:
         message = 'Application date saved.' if date_updated else 'Outcome updated.'
         feedback = f'<p class="subtitle" role="status">{message}</p>'
-    page = f'''<header><h1>Applications</h1>
-    {_navigation('/applications')}</header>{feedback}{content}'''
-    return _report_page('Applications', page)
+    title, route = 'Applications', '/applications'
+    intro = _page_intro(title, route, 'Record outcomes, application dates, and notes.')
+    return _report_page(title, f'{intro}{feedback}{content}', current=route)
 
 
 APPLICATION_DAILY_GOAL = 10
@@ -851,7 +943,9 @@ def application_activity_html(rows, selected, today):
         jobs.append(f'<li>{title} <span class="meta">· {h(row["company"])}</span></li>')
     history = f'<ul class="activity-jobs">{"".join(jobs)}</ul>' if jobs else '<p>No applications logged for this date.</p>'
     counts = Counter(row['applied_on'] for row in rows)
-    page = f'''<header><h1>Application activity</h1>{_navigation('/activity')}</header>
+    title, route = 'Application activity', '/activity'
+    page = f'''{_page_intro(title, route, 'Review your application history and daily goal.')}
+    <div class="activity-layout">
     <section class="kpi activity-summary" aria-labelledby="activity-date">
     <h2 id="activity-date">{h(label)}</h2>
     <div class="activity-stats">
@@ -862,9 +956,10 @@ def application_activity_html(rows, selected, today):
     <progress class="activity-progress" aria-label="Daily application goal" max="{goal}" value="{min(applied, goal)}"></progress>
     </section>
     {_calendar_html(selected, today, counts)}
-    <section class="kpi activity-summary"><h2>Applications for {h(_day_label(selected))}</h2>{history}
-    <p class="meta">Add or correct application dates on the <a href="/applications">Applications</a> page.</p></section>'''
-    return _report_page('Application activity', page)
+    <section class="kpi activity-history"><h2>Applications for {h(_day_label(selected))}</h2>{history}
+    <p class="meta">Add or correct application dates on the <a href="/applications">Applications</a> page.</p>
+    </section></div>'''
+    return _report_page(title, page, current=route)
 
 
 def _queue_card(row, today):
@@ -947,7 +1042,8 @@ def queue_results_html(rows, today, applied, *, skipped=()):
 
 
 def apply_next_html(today):
-    page = f'''<header><h1>Apply Next</h1>{_navigation('/apply-next')}</header>
+    title, route = 'Apply Next', '/apply-next'
+    page = f'''{_page_intro(title, route, 'Prioritize saved jobs by deadline and fit.')}
     <details class="kpi queue-panel" id="add-job">
       <summary>Add a job by hand</summary>
       <form id="manual-job" action="/apply-next/add" method="post">
@@ -959,7 +1055,7 @@ def apply_next_html(today):
           <label>Posted deadline (optional)<input type="date" name="deadline"></label>
           <label>Application date (if you already applied)<input type="date" name="applied_on" max="{today.isoformat()}"></label>
         </div>
-        <button class="save" type="submit">Save job</button>
+        <button class="save primary" type="submit">Save job</button>
       </form>
     </details>
     <p class="subtitle" id="queue-message" role="status"></p>
@@ -1051,7 +1147,7 @@ def apply_next_html(today):
         if (event.key === storageKey || event.key === null) loadQueue();
     });
     '''
-    return _report_page('Apply Next', page, script)
+    return _report_page(title, page, script, current=route)
 
 
 def render(rows, destination, telemetry=None, *, applied_keys=(), unavailable_keys=(), excluded_software_keys=()):

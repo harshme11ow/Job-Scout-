@@ -50,6 +50,7 @@
         else if (!ready) status.textContent = 'Connecting…';
         else if (saving || pending.length) status.textContent = 'Saving';
         else status.textContent = 'Synced';
+        panel.dataset.state = status.textContent === 'Synced' ? 'synced' : 'pending';
         if (volatile.size) status.textContent += ' · Keep this tab open to protect unsaved edits';
         conflicts.replaceChildren();
         try {
@@ -357,7 +358,7 @@
     window.addEventListener('offline', () => { reachable = false; paint(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     document.addEventListener('focusout', () => setTimeout(refresh,0));
-    setInterval(poll, Number(panel.dataset.poll));
+    setInterval(() => { if (!document.hidden) poll(); }, Number(panel.dataset.poll));
     function setEditorsOnline(enabled) {
         for (const input of document.querySelectorAll('.application-details input, .application-details textarea')) {
             input.readOnly = !enabled;

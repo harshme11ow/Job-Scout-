@@ -1,8 +1,8 @@
 [Unit]
-Description=Check Job Scout schedule once a minute
+Description=Check the Job Scout schedule every five minutes
 
 [Timer]
-OnCalendar=*-*-* *:*:00
+OnCalendar=*-*-* *:00/5:00
 AccuracySec=5s
 Persistent=true
 

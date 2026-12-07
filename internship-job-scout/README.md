@@ -29,6 +29,8 @@ uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 
 **Alternative:** double-click `START_SCOUT_WINDOWS.bat` to open the live dashboard. Keep its terminal open while using it.
 
+If the launcher cannot find a working Python 3.11 or newer, install it from the [official Windows downloads page](https://www.python.org/downloads/windows/), then reopen PowerShell and run the setup commands above. The Microsoft Store shortcut may appear on a Windows machine before Python has been installed.
+
 Click **Scan now** to check eligible employer feeds. Source-specific intervals and temporary suspension limit repeated requests. Turn on **Auto-scan** to scan immediately and every 60 minutes while the program is running. Turning it off prevents future automatic scans and lets any current scan finish. The dashboard shows its latest data refresh time and names any employer boards that failed. Use `dashboard --live --open --every-minutes 30` for a different interval of at least 15 minutes.
 
 Auto-scan starts off each time you launch the dashboard. These scans check the feeds and refresh results in the browser. Alerts run through `scan --notify --report`, `watch`, or the scheduler task. The task and application use the same database lock.
@@ -43,7 +45,9 @@ py -3 -m job_scout scan --notify --report --alert-on-first-scan
 
 ## Private dashboard and synchronization
 
-Run the optional FastAPI dashboard for shared tracking. It uses the same Python scanner, SQLite records, dashboard pages, and daily statistics. On Raspberry Pi, follow the [private deployment and migration guide](deploy/pi/README.md) for Tailscale, systemd, shortlist import, and off-device backups.
+For shared tracking on HarshyPi, open the [private Tailscale dashboard](https://harshypi.taildac125.ts.net/) from either computer. The Pi runs the scanner, hosts the authoritative SQLite database, and keeps the schedule when Windows is off. See the [Pi deployment and recovery guide](deploy/pi/README.md) for redeployment, data migration, service management, and backups.
+
+Use **Home Lab** in the Job Scout navigation to return to the [Home Lab dashboard](https://harshypi.taildac125.ts.net:8443/).
 
 ### Develop on Windows
 
@@ -182,7 +186,7 @@ Use **City or state** to filter locations independently of the keyword search an
 
 ## Configure your employer watchlist
 
-Search the **Employer coverage and source health** section on the dashboard. It reports discoveries and each feed’s latest result, elapsed time, prior success, and next eligible scan. The official links let you visit manual and restricted employers directly.
+On the dashboard, open **Scan history and source health**, then expand **Employer coverage and source health** to search the employer directory. It reports discoveries and each feed’s latest result, elapsed time, prior success, and next eligible scan. The official links let you visit manual and restricted employers directly.
 
 ```powershell
 .\.venv\Scripts\python.exe -m job_scout sources list
@@ -285,5 +289,5 @@ internship-job-scout/
 - A board's first V2 scan establishes a fresh baseline. Listings recorded previously or on that baseline stay available in SQLite, and bounded analysis backfill is available on request.
 - It tracks **new job IDs** and stores changes to existing postings, but currently does not send alerts for text edits or reopened requisitions.
 - Notification balloons aren't guaranteed to appear due to Windows notification settings; an email SMTP account requires setup.
-- The app runs only on your machine; if you want truly 24/7 monitoring when the PC is off, it would need a separately hosted version.
+- Local Windows mode requires a running Windows computer. Use the private Pi dashboard for unattended monitoring.
 - This software does **not** generate resumes, write applications, fill forms, or apply to jobs. It's intentionally limited to **finding, tracking, and notifying**.

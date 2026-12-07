@@ -1,12 +1,13 @@
 [Unit]
-Description=Verify and copy Job Scout SQLite backup to a second device
-After=network-online.target
-Wants=network-online.target
+Description=Create and verify a Job Scout SQLite backup
+After=job-scout.service
+StartLimitIntervalSec=12h
+StartLimitBurst=3
 
 [Service]
 User=job-scout
 Group=job-scout
-WorkingDirectory=/opt/job-scout
+WorkingDirectory=/opt/job-scout/current
 StateDirectory=job-scout
 StateDirectoryMode=0700
 EnvironmentFile=/etc/job-scout/server.env
@@ -14,10 +15,10 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict
-ProtectHome=true
+ProtectHome=tmpfs
 PrivateTmp=true
 Type=oneshot
 Restart=on-failure
 RestartSec=15min
 TimeoutStartSec=600
-ExecStart=/bin/bash /opt/job-scout/deploy/pi/backup.sh
+ExecStart=/bin/bash /opt/job-scout/current/deploy/pi/backup.sh

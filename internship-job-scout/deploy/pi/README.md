@@ -1,93 +1,117 @@
-# Run Job Scout privately on Raspberry Pi
+# Job Scout on HarshyPi
 
-Run one server and one SQLite database on a Pi with Raspberry Pi OS Lite and Python 3.11 or newer. Both computers use the shared HTTPS dashboard. The old Windows launcher and offline reports remain available for local use. The shared service uses the Pi for application updates, scanning, and notifications.
+Open [the private dashboard](https://harshypi.taildac125.ts.net/) from either computer while signed into Tailscale. The dashboard, tracking API, manual scans, scheduled scans, and notification history use the Pi database. The browser keeps unsent edits locally and syncs them when it reconnects.
 
-## 1. Install on the Pi
+## Deploy and roll back from Windows
 
-Place the repository at `/opt/job-scout` on the Pi. Copy source and configuration explicitly. If copying from Windows, exclude `.venv`, `data`, environment files, and backup exports. Review the source list and notification settings before enabling the schedule.
-
-```bash
-sudo apt update
-sudo apt install python3 python3-venv rsync openssh-client
-cd /opt/job-scout
-sudo bash deploy/pi/setup.sh
-sudoedit /etc/job-scout/server.env
-```
-
-The script creates a restricted service account, installs the dependencies and systemd units, and leaves activation to you. Keep `/etc/job-scout/server.env` root-owned and mode 0600. Fill in the exact HTTPS address without a trailing slash and your Tailscale login. Multiple authorized logins can be separated with commas. Add Pushover or SMTP environment variables only if you want those channels. If AI is enabled on the Pi, install `requirements-ai.txt` in the same venv and set `GEMINI_API_KEY` in the protected environment. Windows notification balloons require Windows.
-
-## 2. Move existing records
-
-From the old Windows repository, create a verified SQLite snapshot. The backup command works with a running database. Stop editing on Windows between this snapshot and switching both browsers to the Pi to keep the cutover complete.
+From the `internship-job-scout` directory, test the changes and deploy the files in the working copy.
 
 ```powershell
-.\.venv\Scripts\python.exe -m job_scout.sync_tools backup .\data\jobs.sqlite3 .\data\pi-cutover.sqlite3
-scp .\data\pi-cutover.sqlite3 pi@job-scout:pi-cutover.sqlite3
+.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\pi\Deploy.ps1 -Target 'your-pi-user@harshypi'
 ```
 
-The live Windows shortlist is stored in the browser at `http://127.0.0.1:8765`. Use **Export browser shortlist** on that version's **Saved jobs** page after updating its code and restarting the legacy launcher. For an older page or a shortlist in a separate origin such as the offline HTML file, open that exact page in the originating browser profile, open the developer console, and run `copy(localStorage.getItem('job-scout:saved:v1') || '[]')`. Paste the result into a private UTF-8 file named `job-scout-shortlist.json`. Export from each browser or origin you used. Transfer the files privately to the Pi with `scp`. Leave the local browser data in place until you verify the import.
+The script uses your SSH key and the Pi's passwordless sudo. It ships a small source archive, installs ARM64 Python wheels in a new release, starts the dashboard, and checks both authorized and anonymous loopback API responses. Existing active timers resume after the switch. If activation fails, the installer restores the previous code and units. Git hosting is optional. You can omit `-Target` if your SSH configuration supplies the username for `harshypi`. If the short hostname is unavailable, use the Pi's Tailscale IP in the SSH target.
 
-On the Pi, initialize a **new** destination. The restore utility refuses to overwrite an existing path.
-
-```bash
-cd /opt/job-scout
-sudo install -m 0600 "$HOME/pi-cutover.sqlite3" /var/lib/job-scout/cutover-input.sqlite3
-sudo chown job-scout:job-scout /var/lib/job-scout/cutover-input.sqlite3
-sudo -u job-scout /opt/job-scout/.venv/bin/python -m job_scout.sync_tools restore \
-  /var/lib/job-scout/cutover-input.sqlite3 /var/lib/job-scout/jobs.sqlite3
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\pi\Deploy.ps1 -Target 'your-pi-user@harshypi' -Rollback
+curl.exe --fail https://harshypi.taildac125.ts.net/api/health
 ```
 
-For each shortlist upload, use a distinct private path.
+Rollback switches code and systemd units and runs the same health check. Both releases share the production database and settings. For an incompatible future database migration, take a verified backup beforehand and follow the recovery steps below.
+
+## Production layout
+
+| Path | Purpose |
+| --- | --- |
+| `~/projects/job-scout` | Link to the active release at `/opt/job-scout/current` |
+| `/opt/job-scout/releases/` | Active and previous root-owned releases, each with its own Python venv |
+| `/var/lib/job-scout/jobs.sqlite3` | Authoritative SQLite database |
+| `/var/lib/job-scout/alerts.log` | Private file alerts, rotated at 2 MiB with one previous file |
+| `/etc/job-scout/config/` | Persistent profile, sources, notification preferences, AI settings, and schedule |
+| `/etc/job-scout/server.env` | Root-only service environment |
+| `~/backups/job-scout/` | Private local SQLite snapshots, readable by the service account and via sudo |
+
+The Pi uses Raspberry Pi OS 64-bit, Python 3.13, and systemd. FastAPI and Uvicorn serve the existing Python-rendered HTML and JavaScript, so deployment requires no separate frontend build. Public employer feeds use bounded HTTP requests and two parallel workers. The dashboard and periodic worker share a file lock for scans and delivery. The dashboard's **Scan now** button remains available. Systemd controls automatic scans and daily digests.
+
+For a first install on a replacement Pi, install `python3 python3-venv sqlite3 curl` through the package manager and configure Tailscale and SSH. Run the Windows deploy command. Then on the Pi configure Serve and enable the timers.
 
 ```bash
-sudo install -o job-scout -g job-scout -m 0600 "$HOME/job-scout-shortlist.json" /var/lib/job-scout/shortlist-input.json
-sudo -u job-scout /opt/job-scout/.venv/bin/python -m job_scout.sync_tools import-shortlist \
-  /var/lib/job-scout/jobs.sqlite3 /var/lib/job-scout/shortlist-input.json
-```
-
-The import recognizes stable IDs, known aliases, and equivalent posting links. It adds bookmarks without changing existing listing fields or application values. It retains previously imported selections and explicit server bookmark decisions. A listing missing from SQLite becomes a manual job. The import leaves your original file intact. For a fresh setup, the service creates the database at first launch. Verify your data in the shared dashboard before switching off any old Windows schedules. Use the existing Windows uninstall script if you want the Pi to take over scheduling.
-
-## 3. Enable private access
-
-1. Install Tailscale on the Pi and both computers and sign in. Choose the Pi's tailnet hostname and enable MagicDNS and HTTPS certificates.
-2. Configure your tailnet policy to grant your authorized account or devices HTTPS access to the Pi. Review existing broad grants when narrowing access. Job Scout also checks the proxy-provided Tailscale login against the allowlist. Human-owned clients supply this header. Tailscale-tagged clients do not supply a user login.
-3. Set `SCOUT_PUBLIC_ORIGIN` and `SCOUT_ALLOWED_TAILSCALE_USERS` in `/etc/job-scout/server.env`. Start Job Scout and enable Tailscale Serve for its loopback port.
-
-```bash
-sudo systemctl enable --now job-scout.service
 sudo tailscale serve --bg 8765
-sudo tailscale serve status
+sudo systemctl enable --now job-scout-tick.timer job-scout-backup.timer
+sudo systemctl start job-scout-backup.service
 ```
 
-Use the HTTPS address shown by Serve on both computers. Keep the API on 127.0.0.1. Use Serve for tailnet-only HTTPS and keep router ports closed. Verify that the authorized browsers can open `/api/health` and that a device without private access cannot load the dashboard. Local processes on the Pi are inside the proxy trust boundary, so keep Pi accounts and shell access restricted.
+The first install sets the exact MagicDNS HTTPS origin and the Pi node owner's Tailscale login in the app allowlist. Serve terminates TLS and supplies the requester login. The app checks the Host, login, and write Origin. Uvicorn binds only to `127.0.0.1:8765`. Keep Serve tailnet-only, Funnel off for this endpoint, and router ports closed. Tailnet access policy can further restrict device access. The Pi's shell accounts are inside the loopback trust boundary. [Tailscale Serve documentation](https://tailscale.com/docs/features/tailscale-serve)
+
+## Existing Windows records
+
+For a new Pi installation with an existing Job Scout SQLite file, stop editing the Windows copy and run the deployment with `-DatabasePath .\data\jobs.sqlite3`. This creates a timestamped, verified snapshot under `data\backups\`, retains an import copy under `~/backups/job-scout/` on the Pi, and compares table counts before activating the migrated copy. The import stops if the destination database already exists. Keep both originals until you have verified the new deployment. If the new database already contains edits and you find an older copy, preserve verified snapshots of both and reconcile the records before replacing either copy.
+
+Older versions of the Windows dashboard stored the shortlist in each browser profile. Export it from **Saved jobs** in that browser. For versions without the export button, open the old dashboard at its original URL in that browser, then run `copy(localStorage.getItem('job-scout:saved:v1') || '[]')` in its developer console. Save the result privately as UTF-8 JSON. Transfer it via SCP and use a distinct filename per export.
 
 ```bash
-sudo systemctl enable --now job-scout-tick.timer
-sudo systemctl status job-scout.service
-systemctl list-timers 'job-scout-*'
+sudo install -o job-scout -g job-scout -m 0600 "$HOME/job-scout-shortlist.json" /var/lib/job-scout/shortlist-import.json
+cd /opt/job-scout/current
+sudo -u job-scout env PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m job_scout.sync_tools import-shortlist \
+  /var/lib/job-scout/jobs.sqlite3 /var/lib/job-scout/shortlist-import.json
 ```
 
-The timer calls the existing `tick` command once per minute. Its due checks and lock govern hourly scans and digests. The dashboard also retains the existing manual scan and Auto-scan controls. Use the timer for unattended operation.
+The import preserves previously made server bookmark decisions and matches entries by known ID or posting link. Once both computers use the private dashboard, use the existing `UNINSTALL_DAILY_CHECK.ps1` on a Windows computer that previously ran the daily task.
 
-Official references [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) and [Tailscale grants](https://tailscale.com/docs/features/access-control/grants).
+## Schedule and notifications
 
-## 4. Back up to a second device
+The tick timer checks for due work every five minutes. The app keeps its configured hourly scan cadence, per-source pacing and backoff, and daily digest at 9 a.m. New York time. Logs and schedule history show completed and failed boards. Edit persistent JSON with `sudoedit /etc/job-scout/config/<name>.json`. Restart the dashboard after changing configuration it reads at startup. A later deployment preserves these files.
 
-Provide an SSH account and a private writable directory on an independent device with `rsync` available, such as a Linux machine or NAS. Give the Pi service account an SSH key accepted by that device. Verify the destination host key separately and store it in the service account's known-hosts file. Test authentication with `sudo -u job-scout -H ssh -o BatchMode=yes scoutbackup@backup-computer`. Set `SCOUT_BACKUP_DEST=scoutbackup@backup-computer:job-scout-backups/` in the protected environment file.
+Use `sudoedit /etc/job-scout/server.env` for the following settings. Restart the dashboard after changing its origin or allowlist. The next tick and backup load their environment at launch.
+
+| Variable | Purpose |
+| --- | --- |
+| `SCOUT_PUBLIC_ORIGIN` | Exact Tailscale HTTPS origin without a trailing slash |
+| `SCOUT_ALLOWED_TAILSCALE_USERS` | Comma-separated Tailscale logins |
+| `SCOUT_BACKUP_RETENTION_DAYS` | Retention for daily snapshots, default 14 |
+| `SCOUT_BACKUP_DEST` | Optional off-device destination in `user@host:path/` form |
+| `JOB_SCOUT_SMTP_USER`, `JOB_SCOUT_SMTP_PASSWORD` | Credentials when email is enabled |
+| `PUSHOVER_USER_KEY`, `PUSHOVER_APP_TOKEN` | Credentials when Pushover is enabled |
+| `GEMINI_API_KEY` | Credentials for explicitly enabled Gemini analysis. Redeploy after enabling AI to install the optional SDK. |
+| `USAJOBS_API_KEY`, `USAJOBS_USER_AGENT` | Credentials for an explicitly enabled USAJOBS source |
+
+The Pi uses the local log channel by default. Windows desktop balloons require Windows. Enable SMTP or Pushover in the persistent notification configuration if you already have the corresponding service and want remote alerts.
+
+## Backups and recovery
+
+The backup timer runs daily at 3:30 a.m. in `America/New_York` and catches up after downtime. SQLite's online backup API makes a consistent snapshot, verifies it, and publishes a timestamped file under `~/backups/job-scout/`. Retries reuse the verified snapshot for that day. Retention prunes only expired files matching the daily snapshot pattern. The production database, imported originals, and manually named snapshots are outside this retention rule.
 
 ```bash
 sudo systemctl start job-scout-backup.service
-sudo journalctl -u job-scout-backup.service -n 30
-sudo systemctl enable --now job-scout-backup.timer
+sudo ls -lh ~/backups/job-scout/
+sudo journalctl -u job-scout-backup.service -n 20 --no-pager
 ```
 
-The backup runs daily at 03:30 UTC. It uses SQLite's online backup API, integrity-checks the standalone snapshot, and copies it over SSH. A failed copy is retried; the local snapshot stays in `/var/lib/job-scout/backups/`. Keep the remote directory private. Review available storage and remove old backups according to your own retention requirements.
+For protection against microSD failure, copy the snapshots and persistent configuration to a separate device. To automate database copies, set `SCOUT_BACKUP_DEST`, install `rsync` on both ends, and configure a restricted SSH key and independently verified host key in the service account's `/var/lib/job-scout/.ssh/`. Start the backup service and check its journal for a confirmed transfer. Off-device retention is managed on the destination.
 
-To restore, stop the Job Scout dashboard and tick timer and wait for any active tick to finish. Download a verified snapshot. Restore it to a **new** file, inspect it, and point both dashboard and tick units at that file through their systemd overrides or move the old database and its SQLite sidecar files aside while both are stopped. Restart both units after cutover. The restore command changes the database identifier so open browsers prompt you to review old queued edits.
+To recover, choose and verify a snapshot. Stop the dashboard and both timers and wait for active tick and backup work to finish. Restore to a new file, verify it, and then move the live database and any associated `-wal` and `-shm` files to a protected recovery directory. Install the restored file as `/var/lib/job-scout/jobs.sqlite3` with owner `job-scout:job-scout` and mode `0600`, then start the dashboard and resume both timers. The restored database gets a new identity so browsers can detect queued edits from the old database.
 
 ```bash
-/opt/job-scout/.venv/bin/python -m job_scout.sync_tools verify /path/to/downloaded.sqlite3
-/opt/job-scout/.venv/bin/python -m job_scout.sync_tools restore /path/to/downloaded.sqlite3 /path/to/new.sqlite3
+cd /opt/job-scout/current
+sudo .venv/bin/python -m job_scout.sync_tools verify /absolute/path/to/snapshot.sqlite3
+sudo .venv/bin/python -m job_scout.sync_tools restore /absolute/path/to/snapshot.sqlite3 /var/lib/job-scout/jobs-restored.sqlite3
+sudo .venv/bin/python -m job_scout.sync_tools verify /var/lib/job-scout/jobs-restored.sqlite3
 ```
 
-Review a restored test copy periodically. Configure the backup script's location only if you keep the restored database at a different path from `/var/lib/job-scout/jobs.sqlite3`.
+## Service management and diagnosis
+
+```bash
+systemctl status job-scout.service
+systemctl list-timers 'job-scout-*'
+sudo systemctl restart job-scout.service
+sudo journalctl -u job-scout.service -u job-scout-tick.service --since today --no-pager
+sudo tailscale serve status
+sudo tailscale funnel status
+ss -ltn '( sport = :8765 )'
+systemctl show job-scout.service -p MemoryCurrent -p MemoryPeak -p CPUUsageNSec
+```
+
+For HTTPS 403, verify the Windows computer is signed into an allowed Tailscale account and uses the configured DNS name. For 502, check the dashboard service and its loopback socket. For a failed board, review the scan journal and the dashboard's source health before changing the watchlist. The Pi has 1 GB nominal RAM. Keep a single Uvicorn worker and use the verified HTTP feeds to keep background memory and CPU use low.
+
+Before OS or Python upgrades, verify a recent snapshot and copy it to a separate device. Redeploy after a Python upgrade to rebuild the environment, then check HTTPS, both timers, and a backup run. Review free disk space and the Tailscale node's sign-in status during routine maintenance.

@@ -91,11 +91,16 @@ class DashboardScanTests(unittest.TestCase):
         self.assertIn('data-scan-revision="4"', live)
 
     def test_saved_jobs_is_a_separate_live_page(self):
-        self.assertNotIn('href="/saved"', dashboard_html([]))
+        offline = dashboard_html([])
+        self.assertNotIn('href="/saved"', offline)
+        self.assertNotIn('src="/sync.js"', offline)
+        self.assertIn('<canvas class="radar-model" data-scout-radar aria-hidden="true" hidden>', offline)
+        self.assertIn('<pre class="radar-frame" aria-hidden="true">', offline)
+        self.assertIn('<style>:root', offline)
         self.assertIn('href="/saved">Saved jobs</a>', dashboard_html([], scan_revision=0))
         self.assertIn('href="/saved">Saved jobs</a>', applications_html([]))
         saved = dashboard_html([], scan_revision=0, saved_page=True)
-        self.assertIn('<h1>Saved jobs</h1>', saved)
+        self.assertIn('<h1 id="page-title">Saved jobs</h1>', saved)
         self.assertIn('href="/saved" aria-current="page"', saved)
         self.assertIn('id="saved-only" checked hidden', saved)
         self.assertNotIn('id="scan-now"', saved)

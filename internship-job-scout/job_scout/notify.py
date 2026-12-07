@@ -155,9 +155,12 @@ def pushover_digest(rows, settings, is_test=False):
 
 def _send(channel, rows, settings, root, header):
     if channel == "log":
-        path = Path(root) / "data" / "alerts.log"
+        path = Path(os.environ.get("SCOUT_DATA_DIR", Path(root) / "data")) / "alerts.log"
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
+            limit = int(os.getenv("SCOUT_ALERT_LOG_BYTES", "0"))
+            if limit and path.exists() and path.stat().st_size >= limit:
+                path.replace(path.with_name("alerts.log.1"))
             with path.open("a", encoding="utf-8") as file:
                 file.write(f"\n{datetime.now(timezone.utc).isoformat(timespec='seconds')}\n")
                 file.write(format_digest(rows, header))
@@ -172,6 +175,8 @@ def _send(channel, rows, settings, root, header):
 
 
 def _enabled(settings, channel):
+    if channel == "desktop" and os.getenv("SCOUT_MANAGED_SCHEDULE") == "1":
+        return False
     return settings.get(channel, {}).get("enabled", channel == "log")
 
 
@@ -260,7 +265,7 @@ def notify(db, settings, root, verbose=True, term="", assessments=None):
     return results
 
 
-def daily_digest(db, settings, root, now, due_at, term="", assessments=None, preview=False):
+def daily_digest(db, settings, root, now, due_at, term="", assessments=None, preview=False, *, assess_rows=None):
     digest = settings.get("daily_digest", {})
     if not digest.get("enabled", True):
         return {}
@@ -289,6 +294,7 @@ def daily_digest(db, settings, root, now, due_at, term="", assessments=None, pre
         if preview:
             results[channel] = len(rows)
             continue
+        details = assess_rows(rows) if rows and assess_rows else (assessments or {})
         with db:
             claimed = _claim(db, "daily", channel, [day], cutoff, cutoff)
             if not claimed:
@@ -296,7 +302,7 @@ def daily_digest(db, settings, root, now, due_at, term="", assessments=None, pre
             # Persist actual membership before sending so interrupted deliveries cannot be replayed.
             db.executemany("INSERT OR IGNORE INTO digest_seen(channel,job_key,day) VALUES (?,?,?)",
                            [(channel, row["key"], day) for row in rows])
-        status = _deliver(channel, _annotate(db, rows, term, assessments or {}), settings, root,
+        status = _deliver(channel, _annotate(db, rows, term, details), settings, root,
                           "Daily internship digest") if rows else "delivered"
         with db:
             if status == "retryable":

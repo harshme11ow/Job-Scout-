@@ -17,12 +17,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from . import __main__ as cli
 from . import sync_store as sync
 from .dashboard_server import ScanController, _optional_date
-from .report import (application_activity_html, applications_html, apply_next_html,
+from .report import (SYNC_SLOT, application_activity_html, applications_html, apply_next_html,
                      dashboard_html, queue_results_html)
 from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, excluded_software_job_keys,
                     list_applications, list_jobs, list_skipped_jobs, skipped_job_keys, unavailable_job_keys)
 
-CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
        "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 MAX_BODY = 256 * 1024
 
@@ -51,7 +51,8 @@ def _uuid(text):
         raise ValueError('Use a canonical UUID.')
 
 
-def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll_ms=10000):
+def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll_ms=10000,
+               managed_schedule=False):
     loopback_host = f'127.0.0.1:{port}'
     public = urlsplit(public_origin or f'http://{loopback_host}')
     if (public_origin and (public.scheme != 'https' or not public.hostname or public.username
@@ -147,10 +148,10 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
         return await run_in_threadpool(write)
 
     def shared_page(conn, page):
-        marker = (f'<div id="scout-sync" class="scan-controls" data-cursor="{sync.cursor(conn)}" '
+        marker = (f'<div id="scout-sync" data-cursor="{sync.cursor(conn)}" '
                   f'data-poll="{poll_ms}"><span id="scout-sync-status" role="status">Connecting…</span>'
                   '<div id="scout-sync-conflicts"></div></div><script src="/sync.js"></script>')
-        return HTMLResponse(page.replace('<main class="wrap">', '<main class="wrap">' + marker, 1))
+        return HTMLResponse(page.replace(SYNC_SLOT, marker, 1))
 
     @app.get('/sync.js')
     def script():
@@ -167,7 +168,8 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
                                   telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn),
                                   applied_keys=() if saved else applied_job_keys(conn),
                                   unavailable_keys=unavailable_job_keys(conn),
-                                  excluded_software_keys=excluded_software_job_keys(conn))
+                                  excluded_software_keys=excluded_software_job_keys(conn),
+                                  managed_schedule=managed_schedule)
             return shared_page(conn, page)
 
     @app.get('/applications')
@@ -234,7 +236,7 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
         scanner = app.state.scanner
         if action == 'now':
             scanner.request_scan()
-        elif action in ('auto/on','auto/off'):
+        elif not managed_schedule and action in ('auto/on','auto/off'):
             scanner.set_auto(action.endswith('/on'))
         else:
             raise HTTPException(404, 'Unknown scan action.')
@@ -260,7 +262,9 @@ def main():
         parser.error('Port must be between 1 and 65535.')
     options = {key:value for key,value in vars(args).items() if key not in ('db','port','public_origin','require_private') and value}
     app = create_app(default_options(args.db, **options), port=args.port,
-                     public_origin=args.public_origin, allowed_users=users)
+                     public_origin=args.public_origin, allowed_users=users,
+                     poll_ms=30000 if args.require_private else 10000,
+                     managed_schedule=os.getenv('SCOUT_MANAGED_SCHEDULE') == '1')
     backup = sync.prepare_database(args.db)
     if backup:
         print(f'Verified pre-migration backup created at {backup}', flush=True)

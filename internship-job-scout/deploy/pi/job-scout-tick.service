@@ -1,21 +1,24 @@
 [Unit]
 Description=Run due Job Scout scans and notifications
-After=network-online.target
+After=network-online.target job-scout.service
 Wants=network-online.target
 
 [Service]
 User=job-scout
 Group=job-scout
-WorkingDirectory=/opt/job-scout
+WorkingDirectory=/opt/job-scout/current
 StateDirectory=job-scout
 StateDirectoryMode=0700
 EnvironmentFile=/etc/job-scout/server.env
-Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SCOUT_MANAGED_SCHEDULE=1 SCOUT_DATA_DIR=/var/lib/job-scout SCOUT_CONFIG_DIR=/etc/job-scout/config SCOUT_SCAN_WORKERS=2 SCOUT_ALERT_LOG_BYTES=2097152
 UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 Type=oneshot
-BindPaths=/var/lib/job-scout:/opt/job-scout/data
-ExecStart=/opt/job-scout/.venv/bin/python -m job_scout --db /var/lib/job-scout/jobs.sqlite3 tick
+TimeoutStartSec=20min
+Nice=5
+CPUAccounting=true
+MemoryAccounting=true
+ExecStart=/opt/job-scout/current/.venv/bin/python -m job_scout tick --no-report
