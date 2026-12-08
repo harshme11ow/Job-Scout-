@@ -2,12 +2,26 @@
 param(
     [string]$Target = 'harshypi',
     [string]$DatabasePath,
+    [string]$IdentityFile,
+    [switch]$PromptForSudo,
     [switch]$Rollback
 )
 
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $sshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10')
+
+if ($IdentityFile) {
+    $sshOptions += @('-o', 'IdentitiesOnly=yes', '-i', (Resolve-Path -LiteralPath $IdentityFile).Path)
+}
+$activationOptions = $sshOptions
+$sudoCommand = 'sudo -n'
+if ($PromptForSudo) {
+    # The staging key can be restricted to SSH sessions without a terminal.
+    $activationOptions = @('-tt', '-o', 'ConnectTimeout=10', '-o', 'PubkeyAuthentication=no',
+        '-o', 'PreferredAuthentications=keyboard-interactive,password')
+    $sudoCommand = 'sudo'
+}
 
 function Invoke-Checked([string]$Program) {
     & $Program @args
@@ -21,7 +35,7 @@ if ($Target -notmatch '^(?:[a-zA-Z0-9_-]+@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$') {
 }
 if ($Rollback) {
     if ($DatabasePath) { throw 'A database import cannot be combined with rollback.' }
-    Invoke-Checked ssh @sshOptions $Target 'sudo -n bash /opt/job-scout/current/deploy/pi/setup.sh --rollback'
+    Invoke-Checked ssh @activationOptions $Target "$sudoCommand bash /opt/job-scout/current/deploy/pi/setup.sh --rollback"
     return
 }
 
@@ -69,10 +83,10 @@ try {
     $install = 'set -e; umask 077; ' +
         "mkdir -- '$remoteStage/release'; " +
         "tar -xf '$remoteStage/release.tar' -C '$remoteStage/release'; " +
-        ('sudo -n bash {0}/release/deploy/pi/setup.sh "$HOME/backups/job-scout"{1}; ' -f $remoteStage, $databaseArgument) +
+        ('{0} bash {1}/release/deploy/pi/setup.sh "$HOME/backups/job-scout"{2}; ' -f $sudoCommand, $remoteStage, $databaseArgument) +
         'if [ ! -e "$HOME/projects/job-scout" ] && [ ! -L "$HOME/projects/job-scout" ]; then ' +
         'ln -s /opt/job-scout/current "$HOME/projects/job-scout"; fi'
-    Invoke-Checked ssh @sshOptions $Target $install
+    Invoke-Checked ssh @activationOptions $Target $install
 } finally {
     if ($remoteStage) {
         & ssh @sshOptions $Target "rm -rf -- '$remoteStage'"

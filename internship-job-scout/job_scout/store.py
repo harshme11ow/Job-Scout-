@@ -207,6 +207,8 @@ def list_jobs(db, min_score=0, limit=500, status=None, include_demo=False, inclu
     if not include_inactive:
         where.append('is_open=1')
     if saved_only:
+        where.append(f'status NOT IN ({APPLICATION_PLACEHOLDERS})')
+        params.extend(APPLICATION_STATUSES)
         where.append("(status='saved' OR EXISTS (SELECT 1 FROM job_queue_details q "
                      "WHERE q.job_key=matching_jobs.key AND q.saved=1))")
     params.append(max(0, limit))

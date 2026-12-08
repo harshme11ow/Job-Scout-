@@ -313,7 +313,7 @@ def do_live_dashboard(args):
                              args.include_demo, args.include_closed)
             telemetry = report_data(db, rows, args)
             skipped = skipped_job_keys(db)
-            applied = () if saved_page else applied_job_keys(db)
+            applied = applied_job_keys(db)
             unavailable = unavailable_job_keys(db) if saved_page or not args.include_closed else ()
             excluded_software = excluded_software_job_keys(db)
         return dashboard_html(rows, scan_revision=revision, saved_page=saved_page,

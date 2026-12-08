@@ -133,6 +133,8 @@ def states(db, keys=None):
         detail = dict(row)
         for field in ('active','saved','skipped'):
             detail[field] = bool(detail[field])
+        if detail['status'] in APPLICATION_STATUSES:
+            detail['saved'] = False
         detail['revisions'] = json.loads(detail['revisions'])
         result.append(detail)
     return result
@@ -206,7 +208,7 @@ def _apply_fields(db, key, before, fields, today):
         db.execute('UPDATE jobs SET status=? WHERE key=?', (status,key))
     if 'saved' in fields:
         db.execute('''INSERT INTO job_queue_details(job_key,saved) VALUES (?,?)
-            ON CONFLICT(job_key) DO UPDATE SET saved=excluded.saved''', (key,fields['saved']))
+            ON CONFLICT(job_key) DO UPDATE SET saved=excluded.saved''', (key, fields['saved'] and status not in APPLICATION_STATUSES))
         if not fields['saved'] and status == 'saved':
             db.execute("UPDATE jobs SET status='new' WHERE key=?", (key,))
         # Record an explicit false even when there was no previous shortlist value.

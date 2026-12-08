@@ -82,6 +82,14 @@ class SyncTests(unittest.TestCase):
         self.assertIn('Calendar checked.', response.text)
         snapshot.assert_called_once_with()
 
+    def test_saved_route_excludes_legacy_bookmarks_for_applied_jobs(self):
+        self.assertEqual(self.write(self.pc, self.one, self.body({'status': 'applied'})).status_code, 200)
+        with closing(connect(self.db_path)) as db, db:
+            db.execute('INSERT INTO job_queue_details(job_key,saved) VALUES (?,1)', (self.one.key,))
+        self.assertFalse(self.state(self.laptop, self.one)['saved'])
+        self.assertNotIn('data-key="test:company/', self.laptop.get('/saved').text)
+        self.assertIn(self.one.title, self.laptop.get('/applications').text)
+
     def test_saved_route_renders_only_shortlisted_cards(self):
         response = self.write(self.pc, self.one, self.body({'saved': True}))
         self.assertEqual(response.status_code, 200)
@@ -132,7 +140,7 @@ class SyncTests(unittest.TestCase):
             save_board(db,SOURCE,[replace(self.one,title='Updated title: '+self.one.title),self.two],PROFILE,eligible,score)
         job = self.state(self.laptop,self.one)
         self.assertEqual((job['saved'],job['notes'],job['status'],job['confirmation'],job['recruiter']),
-                         (True,'CLI note','interview','ENG-12','Recruiter'))
+                         (False,'CLI note','interview','ENG-12','Recruiter'))
         self.assertEqual(self.pc.get('/applications').status_code,200)
         self.assertIn('CLI note',self.pc.get('/applications').text)
 

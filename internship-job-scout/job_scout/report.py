@@ -556,9 +556,9 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         return card;
     }
 
-    const excluded = key => !savedPage && (
-        skippedKeys.has(key) || appliedKeys.has(key) || unavailableKeys.has(key) || excludedSoftwareKeys.has(key)
-    );
+    const excluded = key => appliedKeys.has(key) || (!savedPage && (
+        skippedKeys.has(key) || unavailableKeys.has(key) || excludedSoftwareKeys.has(key)
+    ));
 
     function update() {
         const query = input.value.trim().toLowerCase();
@@ -585,10 +585,11 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
         older.sort(([, a], [, b]) => compareJobs(a, b));
         history.hidden = !older.length;
         history.querySelector('.jobs').replaceChildren(...older.map(([key, job]) => savedCard(key, job)));
-        document.getElementById('saved-count').textContent = saved.size;
+        const savedCount = [...saved.keys()].filter(key => !appliedKeys.has(key)).length;
+        document.getElementById('saved-count').textContent = savedCount;
         document.getElementById('count').textContent = (visible + older.length) + ' displayed';
         const emptySaved = document.getElementById('empty-saved');
-        emptySaved.textContent = saved.size ? 'No saved internships match these filters.' : 'Save an internship to see it here.';
+        emptySaved.textContent = savedCount ? 'No saved internships match these filters.' : 'Save an internship to see it here.';
         emptySaved.hidden = !savedOnly.checked || Boolean(visible + older.length);
         if (emptyReport) {
             emptyReport.hidden = savedOnly.checked || Boolean(visible);
@@ -855,7 +856,7 @@ def dashboard_html(rows, scan_revision=None, saved_page=False, telemetry=None, *
     empty_message = 'No internships match these filters.' if cards else 'No internships to show yet.'
     empty_hidden = ' hidden' if cards else ''
     empty_report = '' if saved_page else f'<p class="empty-state" id="empty-report"{empty_hidden}>{empty_message}</p>'
-    applied_state = f'<span id="applied-state" data-keys="{h(json.dumps(sorted(applied_keys)))}" hidden></span>' if not saved_page else ''
+    applied_state = f'<span id="applied-state" data-keys="{h(json.dumps(sorted(applied_keys)))}" hidden></span>'
     skip_state = f'<span id="skip-state" data-keys="{h(json.dumps(sorted(skipped_keys)))}" hidden></span>' if live else ''
     availability_state = f'<span id="availability-state" data-keys="{h(json.dumps(sorted(unavailable_keys)))}" hidden></span>'
     software_state = f'<span id="software-filter-state" data-keys="{h(json.dumps(sorted(excluded_software_keys)))}" hidden></span>'

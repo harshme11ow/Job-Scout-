@@ -178,7 +178,7 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
             }
             page = dashboard_html(rows, scan_revision=app.state.scanner.status()['revision'], saved_page=saved,
                                   telemetry=telemetry, skipped_keys=skipped_job_keys(conn),
-                                  applied_keys=() if saved else applied_job_keys(conn),
+                                  applied_keys=applied_job_keys(conn),
                                   unavailable_keys=unavailable_job_keys(conn),
                                   excluded_software_keys=excluded_software_job_keys(conn),
                                   managed_schedule=managed_schedule)
