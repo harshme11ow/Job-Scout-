@@ -293,6 +293,7 @@ def _report_page(title, content, script='', *, current=None):
     navigation = _navigation(current) if current else ''
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#07101b">
     <link rel="icon" type="image/png" sizes="32x32" href="{REPORT_FAVICON}">
     <title>{h(title)} · Job Scout</title><style>{_report_style()}</style></head>
     <body><a class="skip-link" href="#main-content">Skip to content</a><div class="wrap">

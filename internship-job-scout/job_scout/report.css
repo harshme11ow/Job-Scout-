@@ -1,19 +1,19 @@
 :root {
   color-scheme: dark;
-  --bg: #071925;
-  --panel: #0b2534;
-  --raised: #0e2b3c;
-  --field: #061b29;
-  --prussian: #003153;
-  --line: rgb(180 220 233 / 18%);
-  --line-strong: rgb(180 220 233 / 32%);
-  --control: #6e91a2;
-  --text: #e4edf0;
-  --muted: #9bb3bf;
-  --accent: #b4dce9;
-  --cyan: #86c9db;
-  --accent-dark: #062030;
-  --warning: #f3c67f;
+  --bg: #07101b;
+  --panel: #0c1827;
+  --raised: #0e1d2d;
+  --field: #081320;
+  --prussian: #153651;
+  --line: #22394e;
+  --line-strong: #2b455d;
+  --control: #547e9f;
+  --text: #e6f0f7;
+  --muted: #8da9bd;
+  --accent: #559ce1;
+  --cyan: #82d9e6;
+  --accent-dark: var(--bg);
+  --warning: #f2bd73;
   --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --radius: 10px;
 }
@@ -22,7 +22,7 @@
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: radial-gradient(ellipse at 72% 0%, var(--prussian) 0%, transparent 60%) top / 100% 37rem no-repeat var(--bg);
   color: var(--text);
   font: 16px/1.55 system-ui, "Segoe UI", sans-serif;
 }
@@ -157,8 +157,8 @@ h1 {
   background:
     repeating-linear-gradient(0deg, transparent 0 23px, rgb(131 188 207 / 9%) 23px 24px),
     repeating-linear-gradient(90deg, transparent 0 23px, rgb(131 188 207 / 9%) 23px 24px),
-    radial-gradient(ellipse at center, rgb(40 104 138 / 34%), transparent 72%),
-    linear-gradient(180deg, #0a2a3b, var(--field));
+    radial-gradient(ellipse at center, #15365157, transparent 72%),
+    linear-gradient(180deg, var(--raised), var(--field));
 }
 .hero-art::before, .hero-art::after {
   position: absolute;
@@ -171,16 +171,16 @@ h1 {
 .hero-art pre {
   margin: 0;
   font: clamp(.47rem, 1.07vw, .9rem)/1.23 var(--mono);
-  text-shadow: 0 0 14px rgb(134 201 219 / 32%);
+  text-shadow: 0 0 14px #82d9e652;
 }
 .hero-art.hero-radar {
   container-type: inline-size;
   min-height: 370px;
   padding-bottom: 32px;
   background:
-    repeating-linear-gradient(0deg, rgb(6 24 35 / 20%) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 48% 48%, #15465d, transparent 76%),
-    #081f2c;
+    repeating-linear-gradient(0deg, #07101b33 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 48% 48%, var(--prussian), transparent 76%),
+    var(--panel);
 }
 .hero-radar .radar-model {
   position: absolute;
@@ -191,7 +191,7 @@ h1 {
 .hero-radar .radar-frame {
   color: var(--cyan);
   font: 500 clamp(.31rem, 1.87cqi, .62rem)/1.03 var(--mono);
-  text-shadow: 0 0 .45rem rgb(134 201 219 / 42%);
+  text-shadow: 0 0 .45rem #82d9e66b;
 }
 .radar-toggle {
   position: absolute;
