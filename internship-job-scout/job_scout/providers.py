@@ -51,7 +51,8 @@ def credentials_ready(source):
     )
 
 
-def _job(source, uid, title, location, url, description, published="", country="", requisition="", work_mode="", employment=""):
+def _job(source, uid, title, location, url, description, published="", country="", requisition="", work_mode="", employment="",
+         *, application_close=""):
     if uid is None or not str(uid).strip() or isinstance(uid, (dict, list)):
         raise ValueError("Missing stable posting ID")
     if not isinstance(title, str) or not title.strip() or not valid_posting_url(url):
@@ -63,7 +64,7 @@ def _job(source, uid, title, location, url, description, published="", country="
         company=source["company"], title=title.strip(), location=location or "Not specified",
         url=url, description=plaintext(description), published=_published_date(published),
         country=country or "", requisition_id=str(requisition or ""), work_mode=work_mode or "",
-        employment_type=employment or "",
+        employment_type=employment or "", application_close=application_close or "",
     )
 
 
@@ -291,7 +292,8 @@ def structured(source, read, candidate):
         try:
             jobs.append(_job(source, uid or item.get("url"), item.get("title"), address, item.get("url"),
                              item.get("description"), item.get("datePosted"), country, uid,
-                             "remote" if item.get("jobLocationType") == "TELECOMMUTE" else "", item.get("employmentType") or ""))
+                             "remote" if item.get("jobLocationType") == "TELECOMMUTE" else "", item.get("employmentType") or "",
+                             application_close=item.get("validThrough")))
         except (TypeError, ValueError):
             malformed = True
     if malformed:
@@ -336,7 +338,8 @@ def usajobs(source, read, candidate):
                 jobs.append(_job(source, uid, item.get("PositionTitle"), location, url, description,
                                  item.get("PublicationStartDate"), requisition=item.get("PositionID"),
                                  work_mode="remote" if details.get("RemoteIndicator") else "",
-                                 employment="internship" if "internship" in description.lower() else ""))
+                                 employment="internship" if "internship" in description.lower() else "",
+                                 application_close=item.get("ApplicationCloseDate")))
             if len(jobs) == total:
                 return jobs
             if not rows or len(jobs) > total:

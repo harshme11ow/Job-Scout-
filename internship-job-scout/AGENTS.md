@@ -11,17 +11,17 @@ Instructions for AI coding assistants (including the Codex VS Code extension) wo
 
 **Do not add** AI resume tailoring, cover-letter generation, account login, application form filling, one-click application submission, bulk applying, applicant messaging, or anything that contacts employers. Do not add these even as a "helpful" extra unless the user explicitly changes project scope.
 
-Job Scout is **read-only with respect to employer sites**. Outbound activity is limited to fetching public job feeds, optional structured internship assessments through the configured OpenAI model, and notifications to the user's configured recipients. Never evade CAPTCHAs, bot checks, login restrictions, paywalls, rate limits, or a site's terms. Do not scrape LinkedIn, Indeed, Workday, or custom career portals by pretending an unsupported provider is supported.
+Job Scout is **read-only with respect to employer sites**. Outbound activity is limited to fetching public job feeds, optional structured internship assessments through the configured Gemini model, and notifications to the user's configured recipients. Never evade CAPTCHAs, bot checks, login restrictions, paywalls, rate limits, or a site's terms. Do not scrape LinkedIn, Indeed, Workday, or custom career portals by pretending an unsupported provider is supported.
 
 ## 2. Environment and conventions
 
 - **Primary user environment:** Windows 11, VS Code, PowerShell, Python **3.11+**.
-- **Dependencies:** Python standard library for core discovery and storage, IANA `tzdata` on Windows for scheduling, and the official OpenAI SDK in `requirements-ai.txt` when AI is enabled. Keep the optional SDK off the deterministic path.
+- **Dependencies:** Python standard library for core discovery and storage, IANA `tzdata` on Windows for scheduling, and the official Google Gen AI SDK in `requirements-ai.txt` when AI is enabled. Keep the optional SDK off the deterministic path.
 - Run commands from the **project root** (`internship-job-scout/`) so `python -m job_scout` imports correctly.
 - Keep changes narrowly scoped and readable. Favor small functions, type hints where helpful, and useful error messages over abstractions/frameworks.
 - Use `pathlib.Path`, UTC timestamps for persisted events, parameterized SQL, and explicit JSON encoding/decoding.
 - Do not commit or overwrite user state in `data/`; it contains the SQLite database, statuses, personal notes, dashboards, exports, and alert history. `data/`, `.venv/`, `.env`, and `__pycache__/` are Git-ignored.
-- Never hard-code or log credentials, API keys, personal email addresses, or private notes. Use `JOB_SCOUT_SMTP_USER`, `JOB_SCOUT_SMTP_PASSWORD`, `OPENAI_API_KEY`, `PUSHOVER_USER_KEY`, and `PUSHOVER_APP_TOKEN` in the environment for credentials. Keep them out of config, logs, fixtures, and source control.
+- Never hard-code or log credentials, API keys, personal email addresses, or private notes. Use `JOB_SCOUT_SMTP_USER`, `JOB_SCOUT_SMTP_PASSWORD`, `GEMINI_API_KEY`, `PUSHOVER_USER_KEY`, and `PUSHOVER_APP_TOKEN` in the environment for credentials. Keep them out of config, logs, fixtures, and source control.
 - Production is HarshyPi. Follow [the Pi deployment guide](deploy/pi/README.md) and deploy with `deploy/pi/Deploy.ps1`. The systemd services use `/opt/job-scout/current`, persistent settings in `/etc/job-scout`, and one database in `/var/lib/job-scout`. Keep deploy archives restricted to the allowlisted source and first-install settings. Preserve the private Tailscale Serve origin and login checks.
 - Only the Pi's systemd tick timer schedules production scans. Use a disposable database for tests and leave production notification providers and tracking records alone during verification. Daily verified snapshots live in `~/backups/job-scout/`.
 
@@ -56,6 +56,10 @@ Job Scout is **read-only with respect to employer sites**. Outbound activity is 
 | `INSTALL_DAILY_CHECK.ps1`, `UNINSTALL_DAILY_CHECK.ps1` | Explicit installation/removal of the Windows scheduler dispatcher |
 
 Provider support and access conditions are documented in `PROVIDERS.md`. Only enable verified public or explicitly authorized sources. Retain unsupported employers as manual entries, and document verification and coverage in `SOURCE_COVERAGE_REPORT.md`.
+
+## Career events
+
+Career event discovery belongs in the read-only dashboard. Use public organizer calendars, keep calendar requests separate from internship scanning, and show organizer links for registration and eligibility.
 
 ## 4. Development and testing commands
 
@@ -113,7 +117,7 @@ The default immediate threshold is 75 and the daily digest threshold is 55 in `c
 
 **Change the dashboard:** Keep it local/offline, responsive, accessible, searchable, and safe against HTML/JS injection; do not introduce CDN dependencies or third-party analytics without explicit approval. The live dashboard can record application status and outcomes in local SQLite. The offline snapshot remains read-only except for the browser shortlist.
 
-Use the Harshaa's Originals palette for the dashboard and ASCII art. Match the Prussian blue, navy, ice blue, and cyan color variables in the portfolio's `website/src/styles/global.css` when updating `job_scout/report.css`.
+Match the HarshyPi Home Lab theme when updating `job_scout/report.css`. Use its navy surfaces, blue and cyan accents, pill navigation, and DM Sans and IBM Plex Mono font stacks. Keep the shared Harshaa's Originals Prussian blue accent and offline font fallbacks.
 
 **Change Windows scheduling:** Make task installation/removal safe and idempotent. Never enable or alter scheduled jobs without the user's request. A sleeping/off computer does not perform scans; explain this limitation rather than implying 24/7 cloud monitoring.
 

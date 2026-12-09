@@ -108,7 +108,9 @@ class ApplicationActivityTests(unittest.TestCase):
                         status, result = request('POST', '/applications/mark',
                                                  {'job': dashboard_job.key, 'value': 'yes'})
                         self.assertEqual(status, 200, result)
-                        self.assertEqual(json.loads(result), {'status': 'applied'})
+                        payload = json.loads(result)
+                        self.assertEqual(payload['status'], 'applied')
+                        self.assertCountEqual(payload['applied_keys'], [dashboard_job.key, cli_job.key])
                         status, page = request('GET', '/activity')
                         self.assertEqual(status, 200)
                         self.assertIn('November 29, 2026', page)

@@ -15,7 +15,7 @@ from urllib.parse import parse_qs
 
 from job_scout import __main__ as cli
 from job_scout.analysis import (
-    OpenAIProvider, ProviderFailure, ProviderResponse, _reserve, analyze, assessment_input,
+    GeminiProvider, ProviderFailure, ProviderResponse, _reserve, analyze, assessment_input,
     dashboard_analysis, usage_summary,
 )
 from job_scout.feeds import _HOST_NEXT, _fetch_with_retry, parse_jobs
@@ -73,6 +73,19 @@ class V2Tests(unittest.TestCase):
         provider.assess.assert_not_called()
         self.assertEqual(pending_for_channel(self.db, 'log', 0)[0]['key'], sample('two').key)
 
+    def test_dashboard_reports_missing_key_when_ai_is_enabled(self):
+        job = sample()
+        self.save(job, baseline=True)
+        rows = list_jobs(self.db)
+        with patch.dict('os.environ', {'GEMINI_API_KEY': ' '}):
+            states = dashboard_analysis(self.db, rows, PROFILE, self.ai, timezone.utc)
+            self.assertEqual(states[job.key]['status'], 'missing_credentials')
+            self.assertIn('Gemini API key required', dashboard_html(rows, saved_page=True, telemetry={'assessments': states}))
+            self.assertEqual(analyze(self.db, PROFILE, self.ai, timezone.utc)['status'], 'missing_credentials')
+            self.ai['enabled'] = False
+            states = dashboard_analysis(self.db, rows, PROFILE, self.ai, timezone.utc)
+            self.assertEqual(states[job.key]['status'], 'disabled')
+
     def test_valid_analysis_and_cache_persist_and_invalidate_on_material_changes(self):
         job = sample()
         self.save(job, baseline=True)
@@ -93,7 +106,7 @@ class V2Tests(unittest.TestCase):
         self.assertEqual(provider.assess.call_count, 3)
         record = usage_summary(self.db, timezone.utc, self.ai)['monthly']
         self.assertEqual((record['requests'], record['input_tokens'], record['output_tokens']), (3, 1050, 360))
-        self.assertEqual(record['cost_micros'], 660)
+        self.assertEqual(record['cost_micros'], 1215)
         state = dashboard_analysis(self.db, list_jobs(self.db), profile, self.ai, timezone.utc)
         self.assertEqual(state[job.key]['assessment']['relevance_score'], 84)
 
@@ -164,24 +177,91 @@ class V2Tests(unittest.TestCase):
         self.ai['advanced'].update(enabled=True, minimum_deterministic_score=0)
         self.assertEqual(self.run_ai(provider)['successful'], 2)
         self.assertEqual([call.args[0] for call in provider.assess.call_args_list],
-                         ['gpt-5.4-nano', 'gpt-5.4-mini'])
+                         ['gemini-3.5-flash-lite', 'gemini-3.6-flash'])
         self.run_ai(provider)
         self.assertEqual(provider.assess.call_count, 2)
 
     def test_sdk_contract_uses_structured_output_and_minimal_profile(self):
-        adapter = OpenAIProvider.__new__(OpenAIProvider)
-        adapter.sdk = SimpleNamespace()
+        adapter = GeminiProvider.__new__(GeminiProvider)
         adapter.client = Mock()
-        adapter.client.responses.create.return_value = SimpleNamespace(
-            usage=SimpleNamespace(input_tokens=12, output_tokens=14), output_text='{}', status='completed')
+        adapter.client.interactions.create.return_value = SimpleNamespace(
+            usage=SimpleNamespace(total_input_tokens=12, total_output_tokens=14, total_thought_tokens=3),
+            output_text='{}', status='completed')
         row = vars(sample())
         payload, _ = assessment_input(row, {**PROFILE, 'personal_address': 'PRIVATE', 'phone': 'PRIVATE'}, self.ai)
         self.assertNotIn('PRIVATE', json.dumps(payload))
-        self.assertTrue(adapter.assess('gpt-5.4-nano', payload, 1000).complete)
-        params = adapter.client.responses.create.call_args.kwargs
-        self.assertTrue(params['text']['format']['strict'])
+        response = adapter.assess('gemini-3.5-flash-lite', payload, 1000)
+        self.assertTrue(response.complete)
+        self.assertEqual((response.input_tokens, response.output_tokens), (12, 17))
+        params = adapter.client.interactions.create.call_args.kwargs
+        schema = params['response_format']['schema']
+        self.assertFalse(schema['additionalProperties'])
+        self.assertIn('pcb', payload['evidenced_matching_skills'])
+        self.assertEqual(schema['properties']['matching_skills']['items']['enum'],
+                         payload['evidenced_matching_skills'])
+        no_skills, _ = assessment_input({**row, 'description': 'General internship.'}, PROFILE, self.ai)
+        adapter.assess('gemini-3.5-flash-lite', no_skills, 1000)
+        empty_schema = adapter.client.interactions.create.call_args.kwargs['response_format']['schema']
+        self.assertEqual(empty_schema['properties']['matching_skills']['maxItems'], 0)
+        self.assertEqual(params['response_format']['mime_type'], 'application/json')
+        self.assertEqual(params['generation_config']['max_output_tokens'], 1000)
         self.assertEqual(params['tools'], [])
+        self.assertFalse(params['automatic_continuation'])
         self.assertFalse(params['store'])
+
+    def test_installed_gemini_sdk_over_mock_transport(self):
+        try:
+            import httpx2
+            from google import genai
+        except ImportError:
+            self.skipTest('Optional Gemini SDK not installed')
+        calls = []
+
+        def respond(request):
+            self.assertEqual(request.url.host, 'generativelanguage.googleapis.com')
+            self.assertEqual(request.url.path, '/v1beta/interactions')
+            self.assertTrue(request.headers.get('x-goog-api-key'))
+            calls.append(json.loads(request.content))
+            if len(calls) == 1:
+                return httpx2.Response(200, json={
+                    'id': 'fixture', 'status': 'completed', 'model': 'gemini-3.5-flash-lite',
+                    'steps': [{'type': 'model_output', 'content': [{'type': 'text', 'text': '{}'}]}],
+                    'usage': {'total_input_tokens': 21, 'total_output_tokens': 13, 'total_thought_tokens': 5},
+                })
+            if len(calls) == 2:
+                return httpx2.Response(429, headers={'Retry-After': '7'}, json={
+                    'error': {'code': 429, 'status': 'RESOURCE_EXHAUSTED', 'message': 'Fixture limit'},
+                })
+            if len(calls) == 3:
+                return httpx2.Response(400, json={
+                    'error': {'code': 400, 'status': 'INVALID_ARGUMENT', 'message': 'Fixture key error',
+                              'details': [{'reason': 'API_KEY_INVALID'}]},
+                })
+            raise httpx2.ReadTimeout('Fixture timeout', request=request)
+
+        make_client = genai.Client
+        with httpx2.Client(transport=httpx2.MockTransport(respond)) as transport:
+            def offline_client(**kwargs):
+                kwargs['http_options'].httpx_client = transport
+                return make_client(**kwargs)
+
+            with patch.dict('os.environ', {'GEMINI_API_KEY': 'local-fixture'}), patch.object(genai, 'Client', offline_client):
+                provider = GeminiProvider(20)
+            with provider.client:
+                response = provider.assess('gemini-3.5-flash-lite', {}, 1000)
+                self.assertEqual((response.text, response.input_tokens, response.output_tokens, response.complete),
+                                 ('{}', 21, 18, True))
+                for status in ('rate_limited', 'credentials_rejected', 'timeout'):
+                    with self.assertRaises(ProviderFailure) as error:
+                        provider.assess('gemini-3.5-flash-lite', {}, 1000)
+                    self.assertEqual(error.exception.status, status)
+                    self.assertEqual(error.exception.delay, 7 if status == 'rate_limited' else 0)
+                    self.assertEqual(error.exception.billable, status == 'timeout')
+        self.assertEqual(len(calls), 4)
+        self.assertFalse(calls[0]['store'])
+        self.assertFalse(calls[0].get('tools'))
+        self.assertEqual(calls[0]['generation_config']['max_output_tokens'], 1000)
+        self.assertEqual(calls[0]['response_format']['mime_type'], 'application/json')
 
     def test_legacy_rows_and_duplicate_ids_keep_tracking(self):
         self.save(sample())

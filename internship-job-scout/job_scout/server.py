@@ -12,15 +12,17 @@ from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from . import __main__ as cli
 from . import sync_store as sync
 from .dashboard_server import ScanController, _optional_date
+from .events import events_snapshot
 from .report import (SYNC_SLOT, application_activity_html, applications_html, apply_next_html,
-                     dashboard_html, queue_results_html)
-from .store import (add_manual_job, application_activity, apply_next_jobs, list_applications,
-                    list_jobs, list_skipped_jobs, skipped_job_keys)
+                     career_events_html, dashboard_html, queue_results_html)
+from .store import (add_manual_job, application_activity, applied_job_keys, apply_next_jobs, excluded_software_job_keys,
+                    list_applications, list_jobs, list_skipped_jobs, skipped_job_keys, unavailable_job_keys)
 
 CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; "
        "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -76,6 +78,8 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
             yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+
+    app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=3)
 
     @app.middleware('http')
     async def private(request, call_next):
@@ -157,15 +161,26 @@ def create_app(options, *, port=8765, public_origin=None, allowed_users=(), poll
     def script():
         return Response(Path(__file__).with_name('sync.js').read_text(encoding='utf-8'), media_type='text/javascript')
 
+    @app.get('/events')
+    def career_events():
+        return HTMLResponse(career_events_html(*events_snapshot()))
+
     @app.get('/')
     @app.get('/saved')
     def matches(request: Request):
         saved = request.url.path == '/saved'
         with closing(db()) as conn:
             conn.execute('BEGIN')
-            rows = list_jobs(conn, limit=100000)
+            rows = list_jobs(conn, limit=100000, saved_only=saved)
+            telemetry = cli.report_data(conn, rows, options) if not saved else {
+                'assessments': cli.dashboard_analysis(conn, rows, cli.load_profile(options),
+                                                     cli.ai_settings(options), zone),
+            }
             page = dashboard_html(rows, scan_revision=app.state.scanner.status()['revision'], saved_page=saved,
-                                  telemetry=cli.report_data(conn, rows, options), skipped_keys=skipped_job_keys(conn),
+                                  telemetry=telemetry, skipped_keys=skipped_job_keys(conn),
+                                  applied_keys=applied_job_keys(conn),
+                                  unavailable_keys=unavailable_job_keys(conn),
+                                  excluded_software_keys=excluded_software_job_keys(conn),
                                   managed_schedule=managed_schedule)
             return shared_page(conn, page)
 
@@ -260,7 +275,6 @@ def main():
     options = {key:value for key,value in vars(args).items() if key not in ('db','port','public_origin','require_private') and value}
     app = create_app(default_options(args.db, **options), port=args.port,
                      public_origin=args.public_origin, allowed_users=users,
-                     poll_ms=30000 if args.require_private else 10000,
                      managed_schedule=os.getenv('SCOUT_MANAGED_SCHEDULE') == '1')
     backup = sync.prepare_database(args.db)
     if backup:

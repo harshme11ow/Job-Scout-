@@ -26,6 +26,28 @@ def environment():
     print('SCOUT_BACKUP_RETENTION_DAYS=14')
 
 
+
+def release_ai_config(path, reference):
+    """Apply provider model metadata while retaining the user's AI preferences."""
+    original = path.read_text(encoding='utf-8')
+    settings = json.loads(original)
+    defaults = json.loads(reference.read_text(encoding='utf-8'))
+    updated = {**defaults, **settings}
+    changed = False
+    for name in ('primary', 'advanced'):
+        old = settings.get(name, {})
+        new = defaults[name]
+        old_model = old.get('model', '')
+        new_model = new['model']
+        providers = {model.partition('-')[0] for model in (old_model, new_model)}
+        if providers != {'gpt', 'gemini'}:
+            continue
+        model_fields = ('model', 'input_usd_per_million', 'output_usd_per_million')
+        updated[name] = {**new, **old, **{field: new[field] for field in model_fields}}
+        changed = True
+    return json.dumps(updated, indent=2) + '\n' if changed else original
+
+
 def health(path):
     settings = {}
     keys = {'SCOUT_PUBLIC_ORIGIN', 'SCOUT_ALLOWED_TAILSCALE_USERS'}
@@ -64,6 +86,9 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('environment')
     commands.add_parser('health').add_argument('environment', type=Path)
+    config = commands.add_parser('ai-config')
+    config.add_argument('settings', type=Path)
+    config.add_argument('reference', type=Path)
     compare = commands.add_parser('compare')
     compare.add_argument('source', type=Path)
     compare.add_argument('result', type=Path)
@@ -75,6 +100,8 @@ def main():
             return 0 if health(args.environment) else 1
         except (OSError, ValueError, KeyError, http.client.HTTPException):
             return 1
+    elif args.command == 'ai-config':
+        print(release_ai_config(args.settings, args.reference), end='')
     else:
         source, result = inventory(args.source), inventory(args.result)
         if any(result.get(table, -1) < count for table, count in source.items()):

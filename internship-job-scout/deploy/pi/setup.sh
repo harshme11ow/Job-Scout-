@@ -29,6 +29,18 @@ active_timers=()
 candidate=
 new_release=
 switching=0
+ai_config=$settings/config/ai.json
+ai_replaced=0
+
+stage_ai_config() {
+    local reference=$1
+    cp -p -- "$ai_config" "$transaction/ai-original.json"
+    if [[ -f $reference ]]; then
+        python3 "$source/deploy/pi/check.py" ai-config "$transaction/ai-original.json" "$reference" > "$transaction/ai-staged.json"
+    else
+        cp -p -- "$transaction/ai-original.json" "$transaction/ai-staged.json"
+    fi
+}
 
 set_link() {
     ln -s -- "$2" "$transaction/$1"
@@ -49,6 +61,9 @@ cleanup() {
     if (( rc != 0 && switching )); then
         echo 'Activation failed. Restoring the previous release.' >&2
         systemctl stop "$dashboard"
+        if (( ai_replaced )); then
+            cp -p -- "$transaction/ai-original.json" "$ai_config"
+        fi
         if [[ -n $old ]]; then
             set_link current "$old"
             install_units "$old"
@@ -75,6 +90,7 @@ if [[ ${1:-} == --rollback ]]; then
         echo 'No previous Job Scout release is available.' >&2
         exit 1
     fi
+    stage_ai_config "$candidate/deploy/pi/ai-model-defaults.json"
 else
     backup_home=${1:?Provide the absolute private backup directory}
     imported=${2:-}
@@ -113,12 +129,14 @@ else
     new_release=$(mktemp -d "$root/releases/$(date -u +%Y%m%dT%H%M%SZ).XXXXXXXX")
     candidate=$new_release
     cp -R --no-preserve=mode,ownership -- "$source/job_scout" "$source/deploy" "$source"/requirements*.txt "$candidate/"
+    install -m 0600 -- "$source/config/ai.json" "$candidate/deploy/pi/ai-model-defaults.json"
+    stage_ai_config "$candidate/deploy/pi/ai-model-defaults.json"
     find "$candidate" -type d -exec chmod 0755 {} +
-    find "$candidate" -type f -exec chmod 0644 {} +
+    find "$candidate" -type f ! -name ai-model-defaults.json -exec chmod 0644 {} +
     python3 -m venv "$candidate/.venv"
     pip=("$candidate/.venv/bin/python" -m pip --disable-pip-version-check install --only-binary=:all:)
     "${pip[@]}" -r "$candidate/requirements-server.txt"
-    if python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1])).get("enabled"))' "$settings/config/ai.json"; then
+    if python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1])).get("enabled"))' "$transaction/ai-staged.json"; then
         "${pip[@]}" -r "$candidate/requirements-ai.txt"
     fi
     (
@@ -159,10 +177,21 @@ for unit in job-scout-tick.service job-scout-backup.service; do
         sleep 2
     done
 done
+if ! cmp -s -- "$ai_config" "$transaction/ai-original.json"; then
+    echo 'AI settings changed during release preparation. Retry with the latest settings.' >&2
+    exit 1
+fi
 if [[ -n $old ]]; then
     systemctl stop "$dashboard"
 fi
 switching=1
+if ! cmp -s -- "$transaction/ai-original.json" "$transaction/ai-staged.json"; then
+    if [[ -n $old && ! -e $old/deploy/pi/ai-model-defaults.json ]]; then
+        install -m 0600 -- "$transaction/ai-original.json" "$old/deploy/pi/ai-model-defaults.json"
+    fi
+    ai_replaced=1
+    install -m 0640 -g "$service_user" "$transaction/ai-staged.json" "$ai_config"
+fi
 set_link current "$candidate"
 install_units "$candidate"
 systemctl start "$dashboard"

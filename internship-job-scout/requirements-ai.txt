@@ -1,2 +1,2 @@
 -r requirements.txt
-openai>=2.0,<4
+google-genai>=3.7,<4

@@ -38,6 +38,7 @@ class Job:
     requisition_id: str = ""
     work_mode: str = ""
     employment_type: str = ""
+    application_close: str = ""
 
 
 @dataclass(frozen=True)

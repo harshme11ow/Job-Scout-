@@ -116,15 +116,12 @@
     function refresh() {
         const edit = document.activeElement?.matches('.application-details input, .application-details textarea, form select, form input[type=date]');
         if (refreshNeeded && !edit && !manualInProgress() && !operations().length) {
-            const filter = document.getElementById('filter');
-            if (filter) window.history.replaceState({scoutFilters: {query:filter.value,
-                min:document.getElementById('min').value,savedOnly:document.getElementById('saved-only').checked}},'');
             location.reload();
         }
     }
 
     async function poll() {
-        if (polling) return;
+        if (polling || saving) return;
         polling = attempted = true;
         try {
             if (!ready) {
@@ -194,7 +191,7 @@
     }
 
     async function flush() {
-        if (!ready || !reachable || saving) return;
+        if (!ready || !reachable || saving || polling) return;
         saving = true;
         try {
             for (const op of operations()) {
@@ -221,6 +218,9 @@
                         op.problem = response.status === 409 ? 'This field changed on another device.' :
                             response.status === 404 ? 'This job is no longer available.' : 'The server rejected this edit.';
                         save(op);
+                        if (Object.hasOwn(op.fields, 'saved')) {
+                            document.dispatchEvent(new CustomEvent('scout-save-finished', {detail: op.key}));
+                        }
                         continue;
                     }
                     if (!response.ok) throw Error();
@@ -250,7 +250,14 @@
                     save(next);
                 }
                 clear(op);
-                refreshNeeded = true;
+                if (Object.keys(op.fields).length === 1 && Object.hasOwn(op.fields, 'saved')) {
+                    jobs.set(op.key, result.job);
+                    const previous = rendered.get(op.key);
+                    if (previous) previous.revisions[op.scope] = result.applied_revisions[op.scope] ?? 0;
+                    document.dispatchEvent(new CustomEvent('scout-save-finished', {detail: op.key}));
+                } else {
+                    refreshNeeded = true;
+                }
             }
         } finally {
             saving = false;

@@ -285,7 +285,7 @@ def daily_digest(db, settings, root, now, due_at, term="", assessments=None, pre
                       (channel, day)).fetchone():
             continue
         rows = db.execute("""SELECT j.* FROM matching_jobs j
-                WHERE j.is_demo=0 AND j.notifiable=1 AND j.active=1
+                WHERE j.is_demo=0 AND j.notifiable=1 AND j.is_open=1
                     AND j.score>=? AND j.status NOT IN ('archived','rejected')
                     AND j.seen_at>? AND j.seen_at<=?
                     AND NOT EXISTS (SELECT 1 FROM digest_seen d WHERE d.job_key=j.key AND d.channel=?)

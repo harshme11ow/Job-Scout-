@@ -2,7 +2,7 @@
 
 **A focused, local-first internship job monitor for Windows + VS Code.**
 
-It discovers public employer job listings, filters for electrical engineering and related Summer 2027 internships, ranks matches using editable keywords, tracks which postings are new or gone, and **alerts you when new matching jobs appear**. SQLite and the dashboard run locally. The deterministic workflow works without an AI key. Optional OpenAI analysis and Pushover use their respective APIs when enabled.
+It discovers public employer job listings, filters for electrical engineering and related Summer 2027 internships, ranks matches using editable keywords, tracks which postings are new or gone, and **alerts you when new matching jobs appear**. SQLite and the dashboard run locally. The deterministic workflow works without an AI key. Optional Google Gemini analysis and Pushover use their respective APIs when enabled.
 
 The default watchlist contains **181 researched employers**. **50 are enabled and live-verified** on Greenhouse, Lever, Ashby, or SmartRecruiters. The directory separately lists 93 verified manual entries, 13 restricted entries, 19 unverified entries, 5 failed feed checks, and 1 credentialed source. Other adapters are available for documented opt-in feeds. See [source coverage](SOURCE_COVERAGE_REPORT.md) and [provider setup](PROVIDERS.md).
 
@@ -72,6 +72,12 @@ $env:SCOUT_TEST_CHROME = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe
 ```
 
 The same-origin API exposes `GET /api/health`, `GET /api/bootstrap`, `GET /api/changes?since=...`, and `PATCH /api/jobs/{encoded_job_key}/state`. A PATCH includes the database UUID, a client operation UUID, the base revision of each relevant field group, and changed fields only. A 409 preserves the draft for review. Retried operation UUIDs are idempotent. Bootstrap and changes responses use a database identity and a monotonically increasing SQLite cursor. The shared service listens on loopback and, in Pi mode, requires an authorized Tailscale Serve identity.
+
+## Career events
+
+Open **Career events** in the live dashboard for upcoming Atlanta-area networking, engineering conferences, career fairs, and technical talks. Search the listings by keyword or filter by event type. Dates are shown in Eastern time.
+
+The page checks the public Georgia Tech Connect and PursueATL calendars on visits, at most once every 30 minutes after a successful refresh. It also includes selected organizer listings and links to additional Atlanta calendars. If a feed is unavailable, the page retains any previously fetched upcoming events and still shows the organizer listings. Follow organizer links to confirm registration, cost, and eligibility. The static HTML report does not run a calendar server.
 
 ## Notifications
 
@@ -158,7 +164,7 @@ py -3 -m job_scout note "lever:hermeus:YOUR_JOB_ID" "Recruiter replied Tuesday"
 # Export results for Excel or Google Sheets
 py -3 -m job_scout export
 
-# Include posts that disappeared on the last successful feed refresh
+# Include unavailable postings, including those with passed application deadlines
 py -3 -m job_scout list --include-closed
 ```
 
@@ -170,19 +176,19 @@ Use **Save internship** to build a shortlist. Open **Saved jobs** in the live da
 
 The live dashboard uses `http://127.0.0.1:8765`. The live page and the offline file each keep their own browser shortlist.
 
-Use **Mark as applied** on a live listing after submitting your application. Open **Applications** to set the outcome to Pending, Ghosted, Rejected, Interview, or Offer. Applications stay visible there after the posting closes and are stored in the same database as CLI statuses. **Mark as not applied** removes the application and its outcome from that page and corrects its daily count.
+Use **Mark as applied** on a live listing after submitting your application. The job leaves **Internship matches** and appears in **Applications**, where you can set the outcome to Pending, Ghosted, Rejected, Interview, or Offer. Applications stay visible there after the posting closes and are stored in the same database as CLI statuses. **Mark as not applied** corrects the daily count and returns the posting to **Internship matches** if it still meets the current search criteria and is open.
 
 On an application card, expand **Application details** to save a confirmation number, recruiter name, and personal notes. These fields are optional and stored in the local database. The notes field also reflects notes entered through the CLI.
 
 Open **Application activity** to track the goal of **10 applications per day**. The calendar shows your daily counts, remaining goal, and which jobs you applied to on the selected day. Marking a listing as applied or running `status JOB_ID applied` starts the count using the time zone in `config/schedule.json` (America/New_York by default). Use **Save application date** on the Applications page to log an older application or correct a date. Earlier records without a date count after you supply one. Updating an outcome or archiving a listing preserves the application date.
 
-Open **Apply Next** in the live dashboard for suggestions up to your remaining daily goal. It includes active, unapplied jobs saved in your current browser, jobs marked saved in SQLite, and jobs added by hand. Enter deadlines as they appear on the posting. The queue sorts upcoming deadlines first, then by fit within the same deadline (including unknown deadlines). Past deadlines are shown separately. **Remove from queue** also removes the job from the live browser shortlist.
+Open **Apply Next** in the live dashboard for suggestions up to your remaining daily goal. It includes active, unapplied jobs saved in your current browser, jobs marked saved in SQLite, and jobs added by hand. Job Scout reads deadlines from supported employer feeds or clear application deadlines in job descriptions. Enter a date to override the detected deadline, or clear the override to use the detected date again. The queue sorts upcoming deadlines first, then by fit within the same deadline, with unknown deadlines last. Unapplied saved jobs with passed deadlines appear in a separate section. **Remove from queue** also removes the job from the live browser shortlist.
 
 Use **Skip** on Internship matches or Apply Next to hide a job from both views. The job keeps its saved status and shows as skipped on **Saved jobs**. Click **Undo** after skipping, or open **Skipped jobs** on Apply Next and choose **Restore**.
 
 Use **Add a job by hand** for opportunities you found elsewhere. Company and title are required. Location, HTTPS posting link, and posted deadline are optional. Include an application date if you already applied. An existing posting with the same link keeps its job ID and application history. Manual entries share the application tracker and do not start an employer scan, an alert, or an AI assessment.
 
-Results are ordered by relevance score, highest first. Equal scores are sorted by posting date, newest first, with unavailable dates last. Greenhouse supplies the first publication date, Ashby supplies the most recent publication date, and Lever supplies the listing creation date when available. Dates are shown in UTC.
+Use **City or state** to filter locations independently of the keyword search and minimum score. Choose **Location A–Z** or **Location Z–A** to sort by the advertised location. **Best match** orders results by score, then by newest posting date, with unavailable dates last. Greenhouse supplies the first publication date, Ashby supplies the most recent publication date, and Lever supplies the listing creation date when available. Dates are shown in UTC.
 
 ## Configure your employer watchlist
 
@@ -205,7 +211,7 @@ Use the [example source configuration](examples/sources.example.json) and [provi
 
 Georgia and the southeastern U.S. receive the highest geographic boosts. Eligible U.S. positions nationwide remain in scope. Remote and hybrid work are identified separately. An incomplete location is flagged for review, and confirmed international roles are excluded by default. Edit the profile's geography options to change these rules. Co-ops, student trainees, student engineers, and undergraduate research roles may qualify. The NASA Pathways entry requires authorized USAJOBS credentials. [NASA recruitment](https://www.nasa.gov/careers/how-to-apply/)
 
-The default profile enables `exclude_general_software`. This hides general software internships such as web, cloud, and standalone AI roles from matches, exports, and alerts, including existing matches. Embedded software, firmware, avionics, vehicle controls, and hardware-in-the-loop roles can still qualify. Saved jobs and application history remain available. Set `exclude_general_software` to `false` to restore the broader search.
+The default profile enables `exclude_general_software`. This excludes software engineering titles, including embedded software, flight software, software test, and SWE/SDE titles, as well as general software roles such as web and cloud development. The filter applies to existing listings, new scans, Apply Next, exports, alerts, and AI assessment. Dedicated firmware, electrical engineering, electronics, and hardware validation roles can still qualify. Saved jobs and application history remain available on their own pages. Set `exclude_general_software` to `false` and rescan to restore the broader search.
 
 API documentation:
 - [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
@@ -216,10 +222,10 @@ Job Scout uses four workers, per-domain pacing, bounded requests and pagination,
 
 ## Optional AI assessments
 
-Deterministic filters and scoring run first. Successful board scans save listings and material changes in SQLite before any optional AI call. By default, new or changed listings scoring at least 55 are candidates for GPT-5.4 Nano. The optional GPT-5.4 Mini pass requires enabling `advanced.enabled` and is restricted to strong deterministic matches with low-confidence or uncertain Nano assessments. The dashboard shows the two scores separately. Deterministic scores govern filtering, ordering, and alerts.
+Deterministic filters and scoring run first. Successful board scans save listings and material changes in SQLite before any optional AI call. By default, new or changed listings scoring at least 55 are candidates for Gemini 3.5 Flash-Lite. The optional Gemini 3.6 Flash pass requires enabling `advanced.enabled` and is restricted to strong deterministic matches with low-confidence or uncertain primary assessments. The dashboard shows the two scores separately. Deterministic scores govern filtering, ordering, and alerts.
 
 1. Install the optional SDK with `.\.venv\Scripts\python.exe -m pip install -r requirements-ai.txt` or the equivalent `uv pip install --python` command.
-2. Set `OPENAI_API_KEY` in your Windows user environment variables and reopen your shell. For scheduled runs, sign out and back in. Keep the key out of JSON and command arguments.
+2. Create a [Gemini API key](https://aistudio.google.com/api-keys) and set `GEMINI_API_KEY` in your Windows user environment variables. Reopen your shell and restart Job Scout. For scheduled runs, sign out and back in. Keep the key out of JSON and command arguments.
 3. Set `enabled` in `config/ai.json` to true. Set it back to false to stop local AI requests. Model names, prices, limits, and analysis sizing are editable in the same file.
 
 ```powershell
@@ -229,9 +235,9 @@ Deterministic filters and scoring run first. Successful board scans save listing
 
 Use backfill deliberately for older jobs. Its explicit limit is 1 to 100 candidates. Cost, daily, and per-run time limits still apply. The per-run time limit stops starting additional assessments while an in-flight request can finish. Cached results are keyed by job, normalized content, professional profile, prompt/schema version, model, and stage. Requests include a bounded cleaned listing and selected professional facts. The provider receives no saved notes or application status. The app disables tool use, requests strict structured JSON, and validates quoted evidence and matching skills.
 
-The default monthly estimate cap is **$5 USD**, with up to 50 Nano and 5 Mini attempts per day. An example assessment with 1,800 input and 400 output tokens costs about $0.00086 on Nano or $0.00315 on Mini at the configured rates. At those token counts, running both limits every day in a 30-day month would total about $1.76. Disabled AI makes no paid AI requests. The local ledger includes cost estimates for uncertain responses and reserves estimated maximum cost before each request. Check provider billing for authoritative charges and update prices when changing models. [Nano pricing](https://developers.openai.com/api/docs/models/gpt-5.4-nano) · [Mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+The default monthly estimate cap is **$5 USD**, with up to 50 primary and 5 optional advanced attempts per day. The ledger includes Gemini thinking tokens in the output estimate, reserves cost before each request, and retains prior assessment and usage history. The advanced estimate uses the Gemini 3.6 Flash standard rates scheduled for January 1, 2027 so the reservation stays conservative through that change. The ledger estimates spending at paid rates, including on a project with free quota. Google may use free-tier prompts and responses to improve its products. Review Google's billing and data-use terms for your project. [Gemini pricing and data use](https://aistudio.google.com/docs/pricing)
 
-If AI is missing credentials, hits quota, or returns invalid output, review the scan status and `ai-usage`. Listings and deterministic notifications continue. Rate-limit responses use bounded retries. Ambiguous network failures and interrupted reservations keep their estimated charge and suppress replay for the same assessment. Correct model or credential settings before rerunning. Rejected credentials or exhausted quota are retried after a one-hour cooldown. If a notification is uncertain, check the recipient or application log for receipt before manually testing again. On Windows, install `requirements.txt` if scheduling reports that time-zone data is unavailable.
+If a job card says **Gemini API key required**, AI is enabled and Job Scout needs `GEMINI_API_KEY` in its process environment. Restart Job Scout after setting the variable. If AI hits quota or returns invalid output, review the scan status and `ai-usage`. Listings and deterministic notifications continue. Rate-limit responses use bounded retries. Ambiguous network failures and interrupted reservations keep their estimated charge and suppress replay for the same assessment. Correct model or credential settings before rerunning. Rejected credentials or exhausted quota are retried after a one-hour cooldown. If a notification is uncertain, check the recipient or application log for receipt before manually testing again. On Windows, install `requirements.txt` if scheduling reports that time-zone data is unavailable.
 
 ## Test without internet
 
@@ -283,7 +289,9 @@ internship-job-scout/
 ## Limitations
 
 - Employer coverage is limited to configured boards, not all job sites. Some sample board slugs may become stale and need editing.
-- A scan reflects whatever the boards return at that time; an employer can close or change a position at any moment. An absent position is marked inactive only after a **successful feed refresh**, not after a failed request.
+- When a posting disappears from a **complete, successful employer feed**, Job Scout hides it after every known source has removed it. Partial feeds and failed requests preserve previously seen postings.
+- Listings with a confirmed deadline stay visible through that calendar day in the configured time zone. Afterward they leave active results, default exports, alerts, and AI assessment. Saved jobs and application history remain accessible. If a complete scan restores a removed posting or an employer extends its deadline, the listing can return to active results.
+- A rolling deadline, missing year, ambiguous date, or old posting by itself provides insufficient evidence to close a listing. Job Scout uses its configured feeds and has no independent check of every application link.
 - A board's first V2 scan establishes a fresh baseline. Listings recorded previously or on that baseline stay available in SQLite, and bounded analysis backfill is available on request.
 - It tracks **new job IDs** and stores changes to existing postings, but currently does not send alerts for text edits or reopened requisitions.
 - Notification balloons aren't guaranteed to appear due to Windows notification settings; an email SMTP account requires setup.

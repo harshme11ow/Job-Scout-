@@ -15,8 +15,8 @@ from job_scout.models import Job
 from job_scout.notify import daily_digest, format_digest, notify
 from job_scout.report import applications_html, dashboard_html, render
 from job_scout.scoring import eligible, score
-from job_scout.store import (connect, get, list_applications, list_jobs, mark_delivered,
-                             pending_for_channel, save_board, set_application_outcome,
+from job_scout.store import (applied_job_keys, apply_next_jobs, connect, excluded_software_job_keys, get,
+                             list_applications, list_jobs, mark_delivered, pending_for_channel, save_board, set_application_outcome,
                              set_applied, update_note, update_status)
 
 PROFILE = {
@@ -125,21 +125,27 @@ class ScoutTests(unittest.TestCase):
             ('Software Test Automation Intern', 'Validate web apps and maintain browser test suites.'),
             ('Machine Learning Engineer Intern', 'Build recommendation models using Python.'),
             ('Engineering Intern', 'Develop mobile apps for internal teams.'),
+            ('Flight Software Engineer Intern', 'Work with the flight team.'),
+            ('Software Engineering Intern (HIL)', 'Write Python tests.'),
+            ('Embedded Software Developer Intern', 'Prototype an embedded board.'),
+            ('Software Engineering Intern, Vehicle Controls', 'Write C++ tests.'),
+            ('Software Test Automation Intern', 'Implement drivers for simulation and test equipment.'),
+            ('SDE Intern, Embedded Systems', 'Develop device drivers for a sensor module.'),
+            ('SWE Intern, Avionics', 'Write flight software.'),
+            ('SW Engineering Intern, Hardware', 'Write device drivers.'),
         )
         for title, duties in postings:
             with self.subTest(title=title):
                 job = sample(title=f'{title} - Summer 2027', description=f'{DEGREE_REQUIREMENT}\n{duties}')
                 self.assertFalse(eligible(job, PROFILE))
 
-    def test_keeps_embedded_software_and_hardware_facing_duties(self):
+    def test_keeps_dedicated_firmware_electrical_and_hardware_roles(self):
         postings = (
-            ('Flight Software Engineer Intern', 'Work with the flight team.'),
-            ('Software Engineering Intern (HIL)', 'Write Python tests.'),
-            ('Embedded Software Developer Intern', 'Prototype an embedded board.'),
-            ('Software Engineering Intern, Vehicle Controls', 'Write C++ tests.'),
-            ('Software Test Automation Intern', 'Implement drivers for simulation and test equipment.'),
-            ('Software Engineering Intern', 'Develop device drivers for a sensor module.'),
-            ('Software Engineering Intern', '* Firmware/Embedded: Develop and debug embedded C/C++ code.'),
+            ('Firmware Engineering Intern', 'Develop device drivers for a sensor module.'),
+            ('Embedded Systems Intern', 'Develop embedded software for a prototype.'),
+            ('Electrical Engineering Intern', 'Write test software for a PCB bench.'),
+            ('Hardware Validation Intern', 'Write Python tests for a hardware-in-the-loop test bench.'),
+            ('Engineering Intern', '* Firmware/Embedded: Develop and debug embedded C/C++ code.'),
             ('Mission Operations Intern', 'Experience building web applications is preferred.'),
         )
         for title, duties in postings:
@@ -153,16 +159,27 @@ class ScoutTests(unittest.TestCase):
                           description=DEGREE_REQUIREMENT + '\nOur engineers partner with the hardware team.')
         old_profile = {**PROFILE, 'exclude_general_software': False}
         self.assertTrue(eligible(software, old_profile))
-        save_board(self.db, SOURCE, [software, sample()], old_profile, eligible, score, baseline_alerts=True)
+        embedded = sample('embedded-software', title='Embedded Software Engineering Intern - Summer 2027')
+        alias = replace(embedded, key='lever:mirror:embedded-software')
+        save_board(self.db, SOURCE, [software, embedded, sample()], old_profile, eligible, score, baseline_alerts=True)
+        save_board(self.db, {**SOURCE, 'slug': 'mirror'}, [alias], old_profile, eligible, score)
+        update_status(self.db, embedded.key, 'saved')
         update_status(self.db, software.key, 'applied')
         update_note(self.db, software.key, 'Original application note')
 
         with closing(connect(self.root / 'jobs.sqlite3', exclude_general_software=True)) as filtered:
             self.assertEqual([r['key'] for r in list_jobs(filtered, limit=1)], [sample().key])
             self.assertEqual([r['key'] for r in pending_for_channel(filtered, 'log', 0)], [sample().key])
-            page = dashboard_html(list_jobs(filtered))
+            self.assertEqual(apply_next_jobs(filtered, [alias.key]), [])
+            excluded = excluded_software_job_keys(filtered)
+            self.assertEqual(excluded, {software.key, embedded.key, alias.key})
+            page = dashboard_html(list_jobs(filtered), excluded_software_keys=excluded)
             self.assertIn(sample().title, page)
             self.assertNotIn(software.title, page)
+            self.assertNotIn(embedded.title, page)
+            self.assertIn('id="software-filter-state"', page)
+            self.assertIn(alias.key, page)
+            self.assertEqual(get(filtered, embedded.key)['status'], 'saved')
             now = datetime.now(timezone.utc)
             digest = daily_digest(filtered, {'log': {'enabled': True}, 'min_score': 0},
                                   self.root, now, now, preview=True)
@@ -170,6 +187,19 @@ class ScoutTests(unittest.TestCase):
             row = get(filtered, software.key)
             self.assertEqual((row['status'], row['notes']), ('applied', 'Original application note'))
             self.assertEqual([r['key'] for r in list_applications(filtered)], [software.key])
+
+    def test_bookmark_stays_hidden_when_hardware_posting_becomes_software(self):
+        job = sample()
+        self.save([job])
+        update_status(self.db, job.key, 'saved')
+        update_note(self.db, job.key, 'Original shortlist note')
+        self.save([replace(job, title='Embedded Software Engineer Intern - Summer 2027')])
+
+        with closing(connect(self.root / 'jobs.sqlite3', exclude_general_software=True)) as filtered:
+            self.assertEqual(excluded_software_job_keys(filtered), {job.key})
+            self.assertEqual(apply_next_jobs(filtered, [job.key]), [])
+            row = get(filtered, job.key)
+            self.assertEqual((row['status'], row['notes']), ('saved', 'Original shortlist note'))
 
     def test_provider_urls(self):
         self.assertIn('boards-api.greenhouse.io', feed_url('greenhouse', 'test'))
@@ -407,8 +437,28 @@ class ScoutTests(unittest.TestCase):
         self.assertIn('&lt;script&gt;', tracker)
         self.assertNotIn('<script>alert(1)</script>', tracker)
         rows = list_jobs(self.db)
-        self.assertIn('Mark as not applied', dashboard_html(rows, scan_revision=0))
-        self.assertNotIn('Mark as not applied', dashboard_html(rows))
+        self.assertNotIn(f'data-key="{job.key}"', dashboard_html(rows, scan_revision=0))
+        self.assertNotIn(f'data-key="{job.key}"', dashboard_html(rows))
+        self.assertIn(f'data-key="{job.key}"', dashboard_html(rows, saved_page=True))
+
+    def test_application_outcomes_keep_old_bookmarks_out_of_matches(self):
+        job = sample()
+        alias = replace(job, key='lever:test-company:alias')
+        self.save([job, alias])
+        set_applied(self.db, job.key, True)
+        for outcome in ('applied', 'interview', 'rejected', 'offer', 'ghosted'):
+            with self.subTest(outcome=outcome):
+                set_application_outcome(self.db, job.key, outcome)
+                self.assertEqual(applied_job_keys(self.db), {job.key, alias.key})
+                self.assertEqual([row['key'] for row in list_applications(self.db)], [job.key])
+        self.save([])
+        page = dashboard_html(list_jobs(self.db), scan_revision=0, applied_keys=applied_job_keys(self.db))
+        self.assertIn(alias.key, page)
+        self.assertNotIn(job.title, page)
+        set_applied(self.db, job.key, False)
+        self.assertEqual(applied_job_keys(self.db), set())
+        self.save([job, alias])
+        self.assertIn(job.title, dashboard_html(list_jobs(self.db), scan_revision=0))
 
     def test_updated_job_detection(self):
         self.save([sample()])

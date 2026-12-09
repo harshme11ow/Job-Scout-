@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS job_origins (
     provider TEXT NOT NULL, slug TEXT NOT NULL, external_key TEXT PRIMARY KEY,
     job_key TEXT NOT NULL REFERENCES jobs(key), employer TEXT NOT NULL, requisition TEXT NOT NULL,
     title_key TEXT NOT NULL, location_key TEXT NOT NULL, term_key TEXT NOT NULL, url TEXT NOT NULL, link_identity TEXT NOT NULL,
-    last_seen TEXT NOT NULL, active INTEGER NOT NULL, matches_profile INTEGER NOT NULL
+    last_seen TEXT NOT NULL, active INTEGER NOT NULL, matches_profile INTEGER NOT NULL,
+    closing_date TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_origins_link ON job_origins(link_identity);
 CREATE INDEX IF NOT EXISTS idx_origins_board ON job_origins(provider,slug,job_key);

@@ -109,9 +109,11 @@ class AdapterTests(unittest.TestCase):
     def test_structured_jsonld_partial_signals_and_invalid_url(self):
         job = {"@type":"JobPosting", "title":"Electrical Intern", "url":LINK,
                "identifier":{"value":"ABC-123"}, "jobLocationType":"TELECOMMUTE", "employmentType":"INTERN",
+               "validThrough":"2026-12-04T23:59:00-05:00",
                "jobLocation":{"address":{"addressLocality":"Atlanta","addressRegion":"GA","addressCountry":"US"}}}
         jobs = structured(portal("structured",complete_snapshot=True), Mock(return_value=encoded({"@graph":[job]})), None)
         self.assertEqual((jobs[0].work_mode, jobs[0].country, jobs[0].requisition_id), ("remote","US","ABC-123"))
+        self.assertEqual(jobs[0].application_close, "2026-12-04T23:59:00-05:00")
         with self.assertRaises(PartialFeed):
             structured(portal("structured"), Mock(return_value=encoded(job)), None)
         with self.assertRaises(PartialFeed):
@@ -125,13 +127,15 @@ class AdapterTests(unittest.TestCase):
         def page(key):
             summary = {"PositionTitle":"Student Trainee Electrical Engineering","PositionID":str(key),
                        "PositionURI":LINK,"PositionLocation":[{"LocationName":"Kennedy Space Center, Florida"}],
-                       "QualificationSummary":"Internship, electrical engineering"}
+                       "QualificationSummary":"Internship, electrical engineering",
+                       "ApplicationCloseDate":"2026-12-04T23:59:59.997"}
             return encoded({"SearchResult":{"SearchResultItems":[{"MatchedObjectId":str(key),"MatchedObjectDescriptor":summary}],
                                             "SearchResultCountAll":2}})
         with patch.dict(os.environ, {"USAJOBS_API_KEY":"mock-only","USAJOBS_EMAIL":"fixture@example.invalid"}):
             read = Mock(side_effect=[page(1),page(2)])
             jobs = usajobs(source, read, None)
             self.assertEqual(len(jobs),2)
+            self.assertEqual(jobs[0].application_close, "2026-12-04T23:59:59.997")
             self.assertEqual(read.call_args.kwargs["headers"]["User-Agent"],"fixture@example.invalid")
             self.assertEqual(parse_qs(urlsplit(read.call_args.args[0]).query)["Organization"],["NN"])
             self.assertEqual(usajobs(source, Mock(return_value=encoded({"SearchResult":{"SearchResultItems":[],"SearchResultCountAll":0}})), None), [])

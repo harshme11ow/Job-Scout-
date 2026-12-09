@@ -19,7 +19,8 @@ from .notify import daily_digest, notify as dispatch_notifications, email_digest
 from .report import render
 from .scoring import eligible, score
 from .scheduling import latest_scan, pipeline_lock, schedule_policy, scheduled_scan_at, utc_now
-from .store import STATUSES, connect, get, list_jobs, save_board, skipped_job_keys, update_note, update_status
+from .store import (STATUSES, applied_job_keys, connect, excluded_software_job_keys, get, list_jobs, save_board,
+                    skipped_job_keys, unavailable_job_keys, update_note, update_status)
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = Path(os.environ.get('SCOUT_CONFIG_DIR', ROOT / 'config'))
@@ -36,7 +37,7 @@ def read_json(path):
 
 def database(args):
     profile = load_profile(args)
-    return connect(args.db, exclude_general_software=profile.get("exclude_general_software", False))
+    return connect(args.db, exclude_general_software=profile.get("exclude_general_software", False), zone=report_zone(args))
 
 
 def load_profile(args):
@@ -73,7 +74,7 @@ def report_data(db, rows, args):
     durations = db.execute("""SELECT finished_at, ROUND((julianday(finished_at)-julianday(started_at))*86400,1) AS elapsed
         FROM scan_runs ORDER BY id DESC LIMIT 10""").fetchall()
     coverage["recent_scans"] = [dict(row) for row in durations]
-    relevant = db.execute("SELECT COUNT(*) FROM matching_jobs WHERE is_demo=0 AND active=1").fetchone()[0]
+    relevant = db.execute("SELECT COUNT(*) FROM matching_jobs WHERE is_demo=0 AND is_open=1").fetchone()[0]
     deliveries = db.execute("""SELECT mode, channel, status, COUNT(*) AS count
         FROM notification_attempts GROUP BY mode,channel,status ORDER BY mode,channel,status""").fetchall()
     tick = db.execute('SELECT * FROM schedule_state WHERE id=1').fetchone()
@@ -121,7 +122,9 @@ def scan_with_history(args, progress=None):
 def write_scan_report(args):
     with closing(database(args)) as db:
         rows = list_jobs(db, min_score=0, limit=100000)
-        outfile = render(rows, args.output, telemetry=report_data(db, rows, args))
+        outfile = render(rows, args.output, telemetry=report_data(db, rows, args),
+                         applied_keys=applied_job_keys(db), unavailable_keys=unavailable_job_keys(db),
+                         excluded_software_keys=excluded_software_job_keys(db))
         print(f'Dashboard updated: {outfile}')
 
 
@@ -223,10 +226,12 @@ def do_list(args):
     with closing(database(args)) as db:
         rows = list_jobs(db, args.min_score, args.limit, args.status, args.include_demo, args.include_closed)
     for r in rows:
-        live = '' if r['active'] else ' [CLOSED/ABSENT]'
+        live = '' if r['is_open'] else ' [DEADLINE PASSED]' if r['active'] else ' [CLOSED/ABSENT]'
         print(f"[{r['score']:3d}] {r['company']} | {r['title']} | {r['location']} | {r['status']}{live}")
         print('    ID: ' + r['key'])
         print('    ' + posting_date_label(r['provider'], r['published']))
+        if r['application_deadline']:
+            print('    Application deadline ' + r['application_deadline'])
         print('    ' + r['url'])
     print(f'\n{len(rows)} result(s). Scores are search relevance, not hiring odds.')
     return 0
@@ -238,8 +243,11 @@ def do_show(args):
         print('Unknown job ID. Use `list` to get a valid ID.')
         return 2
     print(f"{row['title']} — {row['company']} ({row['location']})")
-    match = f"Score {row['score']}/100" if row['matches_profile'] else 'Outside search criteria'
-    print(f"{match} | Status {row['status']} | Active {bool(row['active'])}")
+    matches = row['matches_profile'] and not row['software_role_excluded']
+    match = f"Score {row['score']}/100" if matches else 'Outside search criteria'
+    print(f"{match} | Status {row['status']} | Active {bool(row['is_open'])}")
+    if row['application_deadline']:
+        print('Application deadline ' + row['application_deadline'])
     print(posting_date_label(row['provider'], row['published']))
     print(row['url'])
     print('\n' + row['description'][:10000])
@@ -277,7 +285,10 @@ def do_dashboard(args):
         return do_live_dashboard(args)
     with closing(database(args)) as db:
         rows = list_jobs(db, args.min_score, 100000, args.status, args.include_demo, args.include_closed)
-        page = render(rows, args.output, telemetry=report_data(db, rows, args))
+        page = render(rows, args.output, telemetry=report_data(db, rows, args),
+                      applied_keys=applied_job_keys(db),
+                      unavailable_keys=() if args.include_closed else unavailable_job_keys(db),
+                      excluded_software_keys=excluded_software_job_keys(db))
     print(f'Dashboard: {page}')
     if args.open:
         webbrowser.open(page.resolve().as_uri())
@@ -302,13 +313,18 @@ def do_live_dashboard(args):
                              args.include_demo, args.include_closed)
             telemetry = report_data(db, rows, args)
             skipped = skipped_job_keys(db)
+            applied = applied_job_keys(db)
+            unavailable = unavailable_job_keys(db) if saved_page or not args.include_closed else ()
+            excluded_software = excluded_software_job_keys(db)
         return dashboard_html(rows, scan_revision=revision, saved_page=saved_page,
-                              telemetry=telemetry, skipped_keys=skipped)
+                              telemetry=telemetry, skipped_keys=skipped, applied_keys=applied,
+                              unavailable_keys=unavailable, excluded_software_keys=excluded_software)
 
     with closing(database(args)) as db:
         last_refresh = db.execute("SELECT MAX(scanned_at) FROM boards WHERE provider <> 'demo'").fetchone()[0]
     return serve_dashboard(render_page, run_scan, last_refresh, args.port,
-                           args.every_minutes, args.open, args.db, report_zone(args))
+                           args.every_minutes, args.open, args.db, report_zone(args),
+                           open_database=lambda: database(args))
 
 
 def do_export(args):
@@ -317,12 +333,12 @@ def do_export(args):
     path = args.output
     path.parent.mkdir(parents=True, exist_ok=True)
     fields = ['key', 'company', 'title', 'location', 'url', 'score', 'status',
-              'published', 'seen_at', 'last_seen', 'active', 'notes']
+              'published', 'application_deadline', 'seen_at', 'last_seen', 'active', 'notes']
     with path.open('w', newline='', encoding='utf-8-sig') as f:
         writer = csv.writer(f)
         writer.writerow(fields)
         for row in rows:
-            writer.writerow([row[field] for field in fields])
+            writer.writerow([row['is_open' if field == 'active' else field] for field in fields])
     print(f'Exported {len(rows)} jobs to {path}')
     return 0
 
